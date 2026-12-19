@@ -69,6 +69,7 @@ async function chercherJamendo(q) {
 
 async function chercher(q, type) {
   if (!q?.trim()) return [];
+  emit('biblio:recherche', q.trim());
   const sources = type === 'sfx'
     ? [chercherFreesound.bind(null, q), chercherPixabayMusique.bind(null, q)]
     : [chercherJamendo.bind(null, q), chercherPixabayMusique.bind(null, q)];

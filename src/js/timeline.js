@@ -468,7 +468,7 @@ export function diviserAuPlayhead() {
       }
     }
   }
-  if (aFait) emit('timeline:change', projet.pistes);
+  if (aFait) { emit('timeline:change', projet.pistes); emit('coupe'); }
 }
 
 export function supprimerSelection() {

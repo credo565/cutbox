@@ -108,7 +108,10 @@ export function initCutiMemoire() {
   on('transition:applique', (nom) => { incr('transitions', nom); noter('transition', nom); });
   on('police:choisie', (nom) => { incr('polices', nom); noter('police', nom); });
   on('style-texte:choisi', (nom) => { incr('styles_texte', nom); noter('style-texte', nom); });
-  on('ratio:change', (r) => { incr('ratios', r); noter('ratio', r); });
+  on('ratio:change', (r) => {
+    const nom = typeof r === 'string' ? r : (r?.nom || 'ratio');
+    incr('ratios', nom); noter('ratio', nom);
+  });
 
   // Actions globales
   on('action:executee', (id) => { incr('actions_top', id); habitudes.nb_actions++; });

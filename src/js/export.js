@@ -4,12 +4,14 @@ import { invoke } from '@tauri-apps/api/core';
 import { save } from '@tauri-apps/plugin-dialog';
 import { projet } from './projet.js';
 import { exporterSRT } from './sous-titres.js';
+import { emit } from './events.js';
 
 export async function exporter() {
   if (!projet.duree_ms) {
     alert('La timeline est vide.');
     return;
   }
+  emit('export:lance');
   const piste = projet.pistes.find((p) => p.type === 'video' && p.clips.length);
   if (!piste) {
     alert('Pas de clip vidéo à exporter.');

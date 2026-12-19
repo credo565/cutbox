@@ -66,6 +66,7 @@ export function appliquerFiltre(filtreId) {
   sel.clip.filtre = filtreId;
   emit('timeline:change', projet.pistes);
   emit('clip:selection', sel);
+  emit('filtre:applique', filtreId);
   return true;
 }
 
@@ -76,7 +77,7 @@ export function basculerEffet(effetId) {
   sel.clip.effets = sel.clip.effets || [];
   const i = sel.clip.effets.indexOf(effetId);
   if (i >= 0) sel.clip.effets.splice(i, 1);
-  else if (effetId !== 'aucun') sel.clip.effets.push(effetId);
+  else if (effetId !== 'aucun') { sel.clip.effets.push(effetId); emit('effet:applique', effetId); }
   emit('timeline:change', projet.pistes);
   emit('clip:selection', sel);
   return true;
@@ -108,6 +109,7 @@ export function appliquerTransition(transitionId) {
     : { type: transitionId, duree_ms: t.duree || 500 };
   emit('timeline:change', projet.pistes);
   emit('clip:selection', sel);
+  if (transitionId !== 'aucune') emit('transition:applique', transitionId);
   return true;
 }
 

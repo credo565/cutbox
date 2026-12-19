@@ -1,61 +1,161 @@
-// Connexion Google (et autres services connectables) partagée pour Cutbox.
-// Le même mécanisme sert à TeraBox, MEGA et tout fournisseur ajouté plus tard.
-// Pour l'instant : on ouvre l'accueil Google dans une fenêtre Tauri dédiée,
-// l'utilisateur se connecte normalement, puis Cutbox demande l'email pour
-// l'associer localement. Plus tard : vraie OAuth 2.0 avec un Google Cloud
-// Project officiel Cutbox et un token d'accès.
+// Connexion Google — vrai OAuth 2.0 PKCE (loopback 127.0.0.1).
+// Besoin : un Client ID Google Cloud de type "Application de bureau".
+// Crédo colle son Client ID dans Réglages (ou dans config.js), aucun secret.
+// Scopes : Drive readonly (lire les fichiers), Gmail readonly en option.
 
+import { invoke } from '@tauri-apps/api/core';
 import { emit, on } from './events.js';
+import { getReglage } from './reglages.js';
 
 const CLE = 'cutbox-compte-google';
+const CLE_TOK = 'cutbox-google-tokens';
+const PORT = 8752; // loopback redirect
+const REDIRECT = `http://127.0.0.1:${PORT}/`;
 
 function lire() {
   try { return JSON.parse(localStorage.getItem(CLE) || 'null'); } catch { return null; }
 }
 function ecrire(c) {
   if (c) localStorage.setItem(CLE, JSON.stringify(c));
-  else localStorage.removeItem(CLE);
+  else { localStorage.removeItem(CLE); localStorage.removeItem(CLE_TOK); }
   emit('compte:change', c);
+}
+function lireTokens() {
+  try { return JSON.parse(localStorage.getItem(CLE_TOK) || 'null'); } catch { return null; }
+}
+function ecrireTokens(t) {
+  if (t) localStorage.setItem(CLE_TOK, JSON.stringify(t));
+  else localStorage.removeItem(CLE_TOK);
 }
 
 export function getCompte() { return lire(); }
-export function estConnecte() { return !!lire(); }
+export function estConnecte() { return !!lire() && !!lireTokens(); }
+export function surChangement(cb) { on('compte:change', cb); }
+
+function getClientId() {
+  return (getReglage('google_client_id', '') || '').trim();
+}
+
+// PKCE helpers
+async function sha256b64url(s) {
+  const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s));
+  return btoa(String.fromCharCode(...new Uint8Array(buf)))
+    .replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+function randStr(n = 64) {
+  const a = new Uint8Array(n);
+  crypto.getRandomValues(a);
+  return btoa(String.fromCharCode(...a)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '').slice(0, n);
+}
 
 export async function connecterAvecGoogle() {
-  const url = 'https://accounts.google.com/signin';
+  const client_id = getClientId();
+  if (!client_id) {
+    alert(
+      "Pas de Client ID Google.\n\n" +
+      "Dans Réglages, colle ton Client ID Google OAuth (type « Application de bureau »).\n" +
+      "Crée-le gratuitement sur https://console.cloud.google.com → APIs & Services → Credentials.\n" +
+      `Ajoute ${REDIRECT} dans les URIs de redirection autorisés.`
+    );
+    return;
+  }
+  const scope = [
+    'https://www.googleapis.com/auth/drive.readonly',
+    'https://www.googleapis.com/auth/userinfo.email',
+    'https://www.googleapis.com/auth/userinfo.profile',
+  ].join(' ');
+  const verifier = randStr(64);
+  const challenge = await sha256b64url(verifier);
+  const state = randStr(16);
+  const url = `https://accounts.google.com/o/oauth2/v2/auth?` + new URLSearchParams({
+    client_id,
+    redirect_uri: REDIRECT,
+    response_type: 'code',
+    scope,
+    code_challenge: challenge,
+    code_challenge_method: 'S256',
+    state,
+    access_type: 'offline',
+    prompt: 'consent',
+  }).toString();
+
+  let code;
   try {
-    const { WebviewWindow } = await import('@tauri-apps/api/webviewWindow');
-    new WebviewWindow(`google-${Date.now()}`, {
-      url,
-      title: 'Se connecter avec Google',
-      width: 480,
-      height: 640,
-      resizable: true,
+    code = await invoke('oauth_loopback', { url, port: PORT, timeoutS: 180 });
+  } catch (e) {
+    alert(`Connexion Google annulée : ${e}`);
+    return;
+  }
+
+  // Échange code → tokens
+  const r = await fetch('https://oauth2.googleapis.com/token', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: new URLSearchParams({
+      client_id,
+      code,
+      redirect_uri: REDIRECT,
+      grant_type: 'authorization_code',
+      code_verifier: verifier,
+    }).toString(),
+  });
+  if (!r.ok) {
+    alert(`Google a refusé l'échange du code : ${r.status}`);
+    return;
+  }
+  const t = await r.json();
+  const expire_a = Date.now() + (t.expires_in || 3600) * 1000;
+  ecrireTokens({ ...t, expire_a });
+
+  // Récupérer profil
+  try {
+    const u = await fetch('https://openidconnect.googleapis.com/v1/userinfo', {
+      headers: { Authorization: `Bearer ${t.access_token}` },
+    }).then((x) => x.json());
+    ecrire({
+      email: u.email || 'inconnu@google',
+      nom: u.name || u.email || 'Google',
+      image: u.picture || null,
+      connecte_le: new Date().toISOString(),
+      services: ['drive'],
     });
   } catch {
-    window.open(url, '_blank');
+    ecrire({ email: 'connecté', nom: 'Google', connecte_le: new Date().toISOString(), services: ['drive'] });
   }
-  // Demander l'email une fois la connexion faite dans l'autre fenêtre.
-  setTimeout(() => {
-    const email = prompt('Une fois connecté sur la fenêtre Google, saisis ton adresse Gmail pour terminer la connexion à Cutbox :');
-    if (!email?.includes('@')) return;
-    ecrire({
-      email: email.trim(),
-      nom: email.trim().split('@')[0],
-      connecte_le: new Date().toISOString(),
-      services: ['drive'], // plus tard : agenda, contacts, youtube, etc.
-    });
-  }, 600);
 }
 
 export function deconnecter() {
-  if (!confirm('Déconnecter ton compte Google ?')) return;
+  if (!confirm('Déconnecter ton compte Google ? (les rushs déjà importés restent)')) return;
   ecrire(null);
 }
 
-export function surChangement(cb) { on('compte:change', cb); }
+async function rafraichir() {
+  const client_id = getClientId();
+  const t = lireTokens();
+  if (!client_id || !t?.refresh_token) throw new Error('Pas de refresh token, reconnecte-toi.');
+  const r = await fetch('https://oauth2.googleapis.com/token', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: new URLSearchParams({
+      client_id,
+      refresh_token: t.refresh_token,
+      grant_type: 'refresh_token',
+    }).toString(),
+  });
+  if (!r.ok) throw new Error(`refresh ${r.status}`);
+  const n = await r.json();
+  const expire_a = Date.now() + (n.expires_in || 3600) * 1000;
+  ecrireTokens({ ...t, ...n, expire_a });
+  return n.access_token;
+}
 
-// Bouton Google normalisé, réutilisable partout.
+export async function getAccessToken() {
+  const t = lireTokens();
+  if (!t) throw new Error('Pas connecté à Google.');
+  if (!t.expire_a || Date.now() > t.expire_a - 60_000) return await rafraichir();
+  return t.access_token;
+}
+
 export function boutonGoogle(label = 'Se connecter avec Google') {
   const b = document.createElement('button');
   b.className = 'btn btn-google';

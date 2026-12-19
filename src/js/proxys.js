@@ -1,6 +1,6 @@
 // Couche 8 : proxys automatiques.
 // À l'import d'une vidéo lourde (>1080p ou >100 Mo), Cutbox génère en tâche de
-// fond une version basse résolution 540p stockée dans D:\Cutbox\cache\proxys.
+// fond une version basse résolution 540p stockée dans cache/proxys à côté de Cutbox.exe.
 // Le lecteur utilise le proxy pour l'aperçu fluide ; l'export utilise toujours
 // la source d'origine pour la qualité finale.
 

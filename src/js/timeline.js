@@ -182,12 +182,12 @@ function dessinerRegle() {
     ctx.stroke();
     ctx.fillText(`${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`, x + 2, h - 8);
   }
-  // Marqueurs (losange orange)
+  // Marqueurs (losange ; coloré selon type pour notes client)
   const accent = getComputedStyle(document.documentElement).getPropertyValue('--accent').trim() || '#14C38E';
-  ctx.fillStyle = accent;
   for (const m of projet.marqueurs ?? []) {
     const x = (m.ms / 1000) * pxParSeconde;
     if (x < 0 || x > w) continue;
+    ctx.fillStyle = m.couleur || accent;
     ctx.beginPath();
     ctx.moveTo(x, 4);
     ctx.lineTo(x + 4, 10);

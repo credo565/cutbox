@@ -96,7 +96,13 @@ export function monterCuti() {
     </div>
     <div class="cuti-saisie">
       <textarea id="cuti-input" placeholder="Parle à Cuti… (Ctrl+Entrée pour envoyer)" rows="2"></textarea>
-      <button class="btn btn-primary" id="cuti-envoyer">Envoyer</button>
+      <div style="display:flex;gap:6px;margin-top:6px">
+        <button class="btn btn-ghost" id="cuti-voir" title="Capturer la frame actuelle et l'envoyer à Cuti">📸 Montre-lui</button>
+        <button class="btn btn-primary" id="cuti-envoyer" style="flex:1">Envoyer</button>
+      </div>
+      <div id="cuti-image-apercu" style="display:none;margin-top:6px;padding:4px;background:#1a2230;border-radius:6px;font-size:12px;color:#94a3b8">
+        🖼 Image jointe à la prochaine question. <button class="btn btn-ghost" id="cuti-image-effacer" style="padding:2px 6px;font-size:11px">Retirer</button>
+      </div>
     </div>
   `;
   document.body.appendChild(panneau);
@@ -118,6 +124,31 @@ export function monterCuti() {
 
   const input = panneau.querySelector('#cuti-input');
   const btEnv = panneau.querySelector('#cuti-envoyer');
+  const btVoir = panneau.querySelector('#cuti-voir');
+  const apercu = panneau.querySelector('#cuti-image-apercu');
+  let imageJointe = null; // data URL base64
+
+  btVoir.addEventListener('click', () => {
+    const v = document.querySelector('video');
+    if (!v || !v.videoWidth) { alert('Pas de vidéo en cours de lecture.'); return; }
+    const c = document.createElement('canvas');
+    // Downscale à max 640 px pour rester léger
+    const ratio = Math.min(1, 640 / v.videoWidth);
+    c.width = Math.round(v.videoWidth * ratio);
+    c.height = Math.round(v.videoHeight * ratio);
+    c.getContext('2d').drawImage(v, 0, 0, c.width, c.height);
+    imageJointe = c.toDataURL('image/jpeg', 0.75);
+    apercu.style.display = 'flex';
+    apercu.style.alignItems = 'center';
+    apercu.style.gap = '6px';
+    btVoir.textContent = '📸 ✓ Vue !';
+    setTimeout(() => (btVoir.textContent = '📸 Montre-lui'), 1200);
+  });
+  panneau.querySelector('#cuti-image-effacer').addEventListener('click', () => {
+    imageJointe = null;
+    apercu.style.display = 'none';
+  });
+
   async function envoyerTexte() {
     const txt = input.value.trim();
     if (!txt || enTrain) return;
@@ -137,7 +168,11 @@ export function monterCuti() {
     zone.appendChild(chargement);
     zone.scrollTop = zone.scrollHeight;
     try {
-      const { texte, commandes } = await envoyer(txt);
+      const { texte, commandes } = await envoyer(txt, { image: imageJointe });
+      if (imageJointe) {
+        imageJointe = null;
+        apercu.style.display = 'none';
+      }
       chargement.remove();
       zone.appendChild(bulle('assistant', texte, commandes));
       zone.scrollTop = zone.scrollHeight;
@@ -164,5 +199,14 @@ function basculer() {
   ouvert = !ouvert;
   document.getElementById('cuti')?.classList.toggle('ouvert', ouvert);
   document.body.classList.toggle('cuti-ouvert', ouvert);
+  localStorage.setItem('cuti-ouverte-defaut', ouvert ? '1' : '0');
   if (ouvert) setTimeout(() => document.getElementById('cuti-input')?.focus(), 350);
 }
+
+export function ouvrirCuti() {
+  if (!ouvert) basculer();
+}
+export function fermerCuti() {
+  if (ouvert) basculer();
+}
+export function estOuverte() { return ouvert; }

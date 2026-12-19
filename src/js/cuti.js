@@ -47,9 +47,9 @@ const historique = []; // { role: 'user'|'assistant', content: string }
 export function reset() { historique.length = 0; }
 export function getHistorique() { return [...historique]; }
 
-export async function envoyer(messageUtilisateur) {
+export async function envoyer(messageUtilisateur, { image = null } = {}) {
   const cle = getReglage('groq_cle', '');
-  if (!cle) throw new Error('Pas de clé Groq. Ajoute-la dans Réglages.');
+  const preferLocal = getReglage('cuti_prefere_local', false);
   const modele = getReglage('cuti_modele', MODELE_PAR_DEFAUT);
   const lecture = getReglage('cuti_lecture', true);
   const suggestion = getReglage('cuti_suggestion', true);
@@ -57,17 +57,78 @@ export async function envoyer(messageUtilisateur) {
 
   historique.push({ role: 'user', content: messageUtilisateur });
 
-  // On injecte le contexte projet dans le premier message système (ou à chaque tour).
   const contexte = lecture
     ? `\n\n=== CONTEXTE PROJET ACTUEL ===\n${resumerProjet()}\n\n=== OBSERVATION TEMPS RÉEL ===\n${resumerObservation()}`
     : '';
   const pouvoirs = `\n\nPOUVOIRS ACTIFS : lecture=${lecture}, suggestion=${suggestion}, action=${action}.`;
 
+  // Si une image est jointe, on transforme le dernier user en content multimodal
+  const messagesHist = historique.slice(-10);
+  if (image && messagesHist.length) {
+    const dernier = messagesHist[messagesHist.length - 1];
+    messagesHist[messagesHist.length - 1] = {
+      role: 'user',
+      content: [
+        { type: 'text', text: dernier.content },
+        { type: 'image_url', image_url: { url: image } },
+      ],
+    };
+  }
+
   const messages = [
     { role: 'system', content: construireSystemPrompt() + pouvoirs + contexte },
-    ...historique.slice(-10), // 10 derniers tours
+    ...messagesHist,
   ];
 
+  // Choix du moteur : préférence utilisateur OU repli automatique si pas de clé Groq.
+  // Si une image est jointe, on route vers le local vision (Qwen 2.5 VL) en priorité :
+  // les modèles Groq par défaut (Llama 3.3 70B) sont texte seul.
+  const local = await import('./cuti-local.js');
+  const localPret = await local.estPrete().catch(() => false);
+  let localVoit = false;
+  if (localPret) {
+    try {
+      const st = await local.statut();
+      localVoit = !!(st.nom_modele || '').toLowerCase().includes('vl');
+    } catch {}
+  }
+
+  let reponse = '';
+  const utiliserLocal = (image && localPret && localVoit)
+    || (preferLocal && localPret)
+    || (!cle && localPret);
+
+  if (image && !utiliserLocal) {
+    throw new Error("Image jointe mais Cuti locale vision n'est pas prête. Prépare-la dans Réglages (modèle Qwen 2.5 VL).");
+  }
+
+  if (utiliserLocal) {
+    try {
+      reponse = await local.appeler(messages, { max_tokens: 1200, temperature: 0.3 });
+    } catch (e) {
+      if (!cle) throw new Error(`Cuti locale a échoué (${e.message}) et pas de clé Groq.`);
+      // Bascule silencieuse vers Groq
+      reponse = await appelerGroq(cle, modele, messages);
+    }
+  } else if (cle) {
+    try {
+      reponse = await appelerGroq(cle, modele, messages);
+    } catch (e) {
+      if (localPret) reponse = await local.appeler(messages, { max_tokens: 1200, temperature: 0.3 });
+      else throw e;
+    }
+  } else {
+    throw new Error('Cuti ne peut pas répondre : pas de clé Groq et Cuti locale pas prête. Ouvre les Réglages pour préparer Cuti locale (téléchargement unique).');
+  }
+
+  historique.push({ role: 'assistant', content: reponse });
+
+  // Parser le bloc de commandes éventuel
+  const commandes = extraireCommandes(reponse);
+  return { texte: reponse, commandes };
+}
+
+async function appelerGroq(cle, modele, messages) {
   const r = await fetch('https://api.groq.com/openai/v1/chat/completions', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${cle}` },
@@ -75,12 +136,7 @@ export async function envoyer(messageUtilisateur) {
   });
   if (!r.ok) throw new Error(`Groq ${r.status}`);
   const d = await r.json();
-  const reponse = d.choices?.[0]?.message?.content || '';
-  historique.push({ role: 'assistant', content: reponse });
-
-  // Parser le bloc de commandes éventuel
-  const commandes = extraireCommandes(reponse);
-  return { texte: reponse, commandes };
+  return d.choices?.[0]?.message?.content || '';
 }
 
 function extraireCommandes(texte) {

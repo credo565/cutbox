@@ -138,6 +138,14 @@ function afficherClip(clip, piste) {
       <h4>Recadrage</h4>
       <div class="insp-boutons">
         <button class="btn btn-ghost" data-ic="ouvrir-recadrer">▭ Ouvrir l'éditeur (R)</button>
+        <button class="btn btn-ghost" data-ic="suivi-visage">🎯 Suivi auto ${clip.cles_recadrage?.length ? '(actif)' : '(9:16)'}</button>
+        ${clip.cles_recadrage?.length ? `<button class="btn btn-ghost" data-ic="suivi-effacer">Effacer suivi</button>` : ''}
+      </div>
+    </div>
+    <div class="insp-bloc">
+      <h4>Silences voix off</h4>
+      <div class="insp-boutons">
+        <button class="btn btn-ghost" data-ic="couper-silences">✂ Couper les silences…</button>
       </div>
     </div>
     <div class="insp-bloc">
@@ -218,6 +226,8 @@ function afficherVideo(clip, piste) {
       <div class="insp-bloc" ${sousOnglet!=='basique'?'hidden':''}><h4>Recadrage</h4>
         <div class="insp-boutons">
           <button class="btn btn-ghost" data-ic="ouvrir-recadrer">▭ Ouvrir l'éditeur (R)</button>
+          <button class="btn btn-ghost" data-ic="suivi-visage">🎯 Suivi auto ${clip.cles_recadrage?.length ? '(actif)' : '(9:16)'}</button>
+          ${clip.cles_recadrage?.length ? `<button class="btn btn-ghost" data-ic="suivi-effacer">Effacer suivi</button>` : ''}
         </div>
       </div>
       <div class="insp-bloc" ${sousOnglet!=='basique'?'hidden':''}><h4>Sous-titres</h4>
@@ -572,6 +582,28 @@ function branchements(clip, piste) {
         afficherClip(clip, piste);
       } else if (act === 'ouvrir-recadrer') {
         import('./recadrer.js').then((m) => m.ouvrirRecadrer(clip, piste));
+      } else if (act === 'suivi-visage') {
+        const btnSv = btn;
+        import('./suivi-visage.js').then(async (m) => {
+          try {
+            btnSv.disabled = true; btnSv.textContent = '⏳ Analyse… 0%';
+            const r = await m.suivreVisage(clip, piste, {
+              onProgres: (p) => { btnSv.textContent = `⏳ Analyse… ${Math.round(p * 100)}%`; },
+            });
+            btnSv.textContent = r.visage_trouve
+              ? `✓ Suivi (${r.nb_detectes}/${r.nb_cles} vus)`
+              : `✓ Cadré au centre (aucun visage détecté)`;
+            setTimeout(() => afficherClip(clip, piste), 1600);
+          } catch (e) {
+            btnSv.disabled = false;
+            btnSv.textContent = '🎯 Suivi auto (9:16)';
+            alert(`Échec du suivi : ${e.message || e}\n\nCette fonction télécharge un petit modèle (~6 Mo) au premier usage. Vérifie la connexion.`);
+          }
+        });
+      } else if (act === 'suivi-effacer') {
+        import('./suivi-visage.js').then((m) => { m.effacerSuivi(clip); afficherClip(clip, piste); });
+      } else if (act === 'couper-silences') {
+        import('./silences.js').then((m) => m.ouvrirModaleSilences(clip, piste));
       } else if (act === 'transcrire') {
         import('./transcrire.js').then(async (m) => {
           try {

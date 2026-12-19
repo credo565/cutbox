@@ -113,7 +113,7 @@ export function instructionsWhisperLocal() {
     '2) Renomme-le en whisper.exe',
     '3) Télécharge un modèle (ggml-base.bin recommandé, ~140 Mo)',
     '4) Renomme le modèle en whisper-model.bin',
-    '5) Mets les deux dans D:\\Cutbox\\bin\\',
+    '5) Mets les deux dans le dossier bin/ à côté de Cutbox.exe',
     'Ensuite relance Cutbox.',
   ].join('\n');
 }

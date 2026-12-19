@@ -496,6 +496,75 @@ export const ACTIONS = {
     raccourci: 'Ctrl+/',
     handler: () => document.getElementById('btn-cuti')?.click(),
   },
+  'couper-silences': {
+    nom: 'Couper les silences…', categorie: 'clip', icone: '✂',
+    raccourci: '',
+    handler: async () => {
+      const t = await import('./timeline.js');
+      const sel = t.getSelection?.();
+      if (!sel?.clip) { alert('Sélectionne d\'abord un clip audio ou vidéo.'); return; }
+      const s = await import('./silences.js');
+      s.ouvrirModaleSilences(sel.clip, sel.piste);
+    },
+  },
+  'exporter-relecture': {
+    nom: 'Exporter pour relecture client…', categorie: 'fichier', icone: '📤',
+    raccourci: '',
+    handler: async () => {
+      const r = await import('./relecture.js');
+      r.exporterPourRelecture();
+    },
+  },
+  'importer-notes-relecture': {
+    nom: 'Importer les notes client (JSON)…', categorie: 'fichier', icone: '📥',
+    raccourci: '',
+    handler: async () => {
+      const r = await import('./relecture.js');
+      r.importerNotesRelecture();
+    },
+  },
+  'ouvrir-notes-client': {
+    nom: 'Voir les notes client', categorie: 'fichier', icone: '📋',
+    raccourci: '',
+    handler: async () => {
+      const r = await import('./relecture.js');
+      r.ouvrirPanneauNotes();
+    },
+  },
+  'drive-picker': {
+    nom: 'Importer depuis Google Drive…', categorie: 'fichier', icone: '📁',
+    raccourci: '',
+    handler: async () => {
+      const m = await import('./drive-picker.js');
+      m.ouvrirPickerDrive();
+    },
+  },
+  'tiktok-inspiration': {
+    nom: 'Chercher sur TikTok (inspiration)…', categorie: 'fichier', icone: '🎬',
+    raccourci: '',
+    handler: async () => {
+      const m = await import('./tiktok-inspiration.js');
+      m.ouvrirRechercheTikTok();
+    },
+  },
+  'suivi-visage': {
+    nom: 'Suivi de visage (cadrage auto 9:16)', categorie: 'clip', icone: '🎯',
+    raccourci: '',
+    handler: async () => {
+      const t = await import('./timeline.js');
+      const sel = t.getSelection?.();
+      if (!sel?.clip) { alert('Sélectionne d\'abord un clip vidéo.'); return; }
+      const sv = await import('./suivi-visage.js');
+      try {
+        const r = await sv.suivreVisage(sel.clip, sel.piste);
+        alert(r.visage_trouve
+          ? `Suivi posé : ${r.nb_detectes}/${r.nb_cles} images avec visage détecté.`
+          : `Aucun visage détecté. Cadré au centre (${r.nb_cles} clés).`);
+      } catch (e) {
+        alert(`Échec : ${e.message || e}`);
+      }
+    },
+  },
   'livraison-importer': {
     nom: 'Importer une livraison IA…', categorie: 'fichier', icone: '📦',
     raccourci: '',

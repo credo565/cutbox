@@ -215,6 +215,26 @@ function rendreOutils(main) {
         <div class="outil-nom">Série de pubs (9:16 / 1:1 / 4:5…)</div>
         <div class="outil-desc">Dupliquer la séquence dans chaque format.</div>
       </button>
+      <button class="outil-carte" data-action="exporter-relecture">
+        <div class="outil-icone">📤</div>
+        <div class="outil-nom">Exporter pour relecture client</div>
+        <div class="outil-desc">MP4 basse-def + page HTML autonome. Le client note aux instants précis et renvoie un .json.</div>
+      </button>
+      <button class="outil-carte" data-action="importer-notes-relecture">
+        <div class="outil-icone">📥</div>
+        <div class="outil-nom">Importer les notes client</div>
+        <div class="outil-desc">Chaque note devient un marqueur coloré sur la timeline (info / changement / question / bloquant).</div>
+      </button>
+      <button class="outil-carte" data-action="drive-picker">
+        <div class="outil-icone">📁</div>
+        <div class="outil-nom">Importer depuis Google Drive</div>
+        <div class="outil-desc">Connecte-toi une fois, parcours tes rushs clients, un clic = importé dans Médias.</div>
+      </button>
+      <button class="outil-carte" data-action="tiktok-inspiration">
+        <div class="outil-icone">🎬</div>
+        <div class="outil-nom">Chercher sur TikTok (inspiration)</div>
+        <div class="outil-desc">3 TikToks de référence avant de monter : vignette + description + lien direct. Via Firecrawl.</div>
+      </button>
     </div>
   `;
   main.querySelectorAll('.outil-carte').forEach(b => {
@@ -240,7 +260,7 @@ function rendreIA(main) {
         <div class="outil-desc">Charger un dossier produit par une IA externe : médias + plan JSON. Chaque élément reste sur sa piste.</div>
       </button>
     </div>
-    <p class="aide" style="margin-top:16px">Format de livraison : dossier avec <code>livraison.json</code> + sous-dossier <code>medias/</code>. Voir <code>D:\\Cutbox\\exemples\\livraison-exemple\\</code>.</p>
+    <p class="aide" style="margin-top:16px">Format de livraison : dossier avec <code>livraison.json</code> + sous-dossier <code>medias/</code>. Voir <code>exemples/livraison-exemple/</code> à côté de Cutbox.exe.</p>
   `;
   main.querySelectorAll('.outil-carte').forEach(b => {
     b.addEventListener('click', async () => {

@@ -87,7 +87,7 @@ export function ouvrirFavorisModal(clipCourant, pisteCourante) {
       <p class="aide">Enregistre l'ensemble vitesse + filtre + effets + recadrage + style d'un clip et applique-le à un autre en un clic.</p>
       <div class="hist-liste" id="fav-liste">${liste.length ? '' : '<div class="bib-etat">Aucun favori.</div>'}</div>
       <div class="modal-boutons">
-        <button class="btn btn-primary" id="fav-ajouter" ${clipCourant ? '' : 'disabled title="Sélectionne d\\'abord un clip"'}>+ Enregistrer les réglages du clip sélectionné</button>
+        <button class="btn btn-primary" id="fav-ajouter" ${clipCourant ? '' : `disabled title="Sélectionne d'abord un clip"`}>+ Enregistrer les réglages du clip sélectionné</button>
         <div style="flex:1"></div>
         <button class="btn" data-fermer>Fermer</button>
       </div>

@@ -225,7 +225,31 @@ export function monterLecteur(container) {
       elVideo.style.boxShadow = s.boxShadow;
       // Transform utilisateur (échelle / position / rotation)
       const tr = clip.transform || { x: 0, y: 0, echelle: 1, rotation: 0 };
-      const r = clip.recadrage || { x: 0, y: 0, l: 1, h: 1 };
+      // Recadrage : clés de suivi auto si présentes, sinon statique.
+      let r = clip.recadrage || { x: 0, y: 0, l: 1, h: 1 };
+      if (clip.cles_recadrage?.length) {
+        const msDansClip = teteConnue - clip.debut_ms;
+        const cles = clip.cles_recadrage;
+        let interp = cles[0];
+        if (msDansClip >= cles[cles.length - 1].t_ms) {
+          interp = cles[cles.length - 1];
+        } else if (msDansClip > cles[0].t_ms) {
+          for (let i = 0; i < cles.length - 1; i++) {
+            const a = cles[i], b = cles[i + 1];
+            if (msDansClip >= a.t_ms && msDansClip < b.t_ms) {
+              const p = (msDansClip - a.t_ms) / (b.t_ms - a.t_ms);
+              interp = {
+                x: a.x + (b.x - a.x) * p,
+                y: a.y + (b.y - a.y) * p,
+                l: a.l + (b.l - a.l) * p,
+                h: a.h + (b.h - a.h) * p,
+              };
+              break;
+            }
+          }
+        }
+        r = { ...r, ...interp };
+      }
       const crop = (r.l < 1 || r.h < 1 || r.x > 0 || r.y > 0);
       const res = projet.resolution || { l: 1080, h: 1920 };
       const tx = (tr.x || 0) / res.l * 100;

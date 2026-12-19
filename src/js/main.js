@@ -95,6 +95,13 @@ document.getElementById('menu-fichier').addEventListener('click', async () => {
   else if (choix === '3') await enregistrer();
 });
 document.getElementById('menu-edition').addEventListener('click', () => emit('ecran:raccourcis'));
+document.getElementById('menu-aide')?.addEventListener('click', async () => {
+  const choix = prompt('Aide :\n1 = Rejouer la visite guidée\n2 = Raccourcis clavier\n3 = Mes services\n4 = Réglages');
+  if (choix === '1') { const vg = await import('./visite-guidee.js'); vg.demarrerVisite(); }
+  else if (choix === '2') emit('ecran:raccourcis');
+  else if (choix === '3') { const m = await import('./mes-services.js'); m.ouvrirMesServices?.(); }
+  else if (choix === '4') { const r = await import('./reglages.js'); r.ouvrirReglages(); }
+});
 document.getElementById('btn-raccourcis-clavier')?.addEventListener('click', () => emit('ecran:raccourcis'));
 document.getElementById('btn-plein-ecran')?.addEventListener('click', () => {
   const panneau = document.querySelector('.panel-player');
@@ -163,7 +170,14 @@ window.__cutbox = {
 
 monterAccueil();
 import('./cuti-memoire.js').then((m) => m.initCutiMemoire());
-import('./cuti-ui.js').then((m) => m.monterCuti());
+import('./cuti-ui.js').then((m) => {
+  m.monterCuti();
+  // Ouvre Cuti par défaut : tester peut demander à Cuti "où se trouve X"
+  // dès l'ouverture de l'app. L'utilisateur peut la fermer d'un clic.
+  if (localStorage.getItem('cuti-ouverte-defaut') !== '0') {
+    setTimeout(() => m.ouvrirCuti?.(), 300);
+  }
+});
 
 // Splash helpers
 const splash = document.getElementById('splash');
@@ -199,8 +213,54 @@ function fermerSplash() {
     setTimeout(() => m.proposerRestauration(), 1500);
   } catch {}
 
+  etape('Préparation de Cuti…', 85);
+  try {
+    const cl = await import('./cuti-local.js');
+    const st = await cl.demarrerSiPret();
+    if (st.binaire_present && !st.modele_present && !localStorage.getItem('cuti-local-refuse')) {
+      // 1er lancement : on propose le téléchargement, une seule fois.
+      setTimeout(() => proposerPreparationCutiLocale(), 2000);
+    }
+  } catch {}
+
   etape('Préparation de l\'accueil…', 95);
   await new Promise((r) => setTimeout(r, 180));
   fermerSplash();
   console.log('[Cutbox] prêt');
+
+  // Visite guidée au tout premier lancement (≥ 1s après splash pour que tout soit monté)
+  setTimeout(async () => {
+    try {
+      const vg = await import('./visite-guidee.js');
+      if (!vg.visiteFaite()) vg.demarrerVisite();
+    } catch {}
+  }, 1200);
 })();
+
+async function proposerPreparationCutiLocale() {
+  const cl = await import('./cuti-local.js');
+  const m = cl.modeleRecommande();
+  const ok = confirm(
+    `Préparer Cuti pour qu'elle marche hors ligne ?\n\n` +
+    `Téléchargement unique du modèle "${m.nom}" (~${m.taille_go} Go, libre de droits).\n` +
+    `Ensuite Cuti fonctionne sans connexion et sans aucune clé.\n\n` +
+    `Tu peux travailler pendant le téléchargement. Continuer ?`
+  );
+  if (!ok) { localStorage.setItem('cuti-local-refuse', '1'); return; }
+  const bandeau = document.createElement('div');
+  bandeau.style.cssText = 'position:fixed;bottom:16px;right:16px;background:#14C38E;color:#0b0f14;padding:10px 14px;border-radius:8px;z-index:9999;font-weight:600;box-shadow:0 4px 14px rgba(0,0,0,.4)';
+  bandeau.textContent = `⏳ Téléchargement de Cuti locale (~${m.taille_go} Go)…`;
+  document.body.appendChild(bandeau);
+  try {
+    await cl.telechargerModele();
+    await cl.demarrer();
+    bandeau.style.background = '#14C38E';
+    bandeau.textContent = `✓ Cuti locale prête. Elle marche maintenant hors ligne.`;
+    setTimeout(() => bandeau.remove(), 6000);
+  } catch (e) {
+    bandeau.style.background = '#EF4444';
+    bandeau.style.color = '#fff';
+    bandeau.textContent = `Échec téléchargement Cuti locale : ${e.message || e}`;
+    setTimeout(() => bandeau.remove(), 8000);
+  }
+}

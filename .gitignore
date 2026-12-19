@@ -20,6 +20,11 @@ bin/whisper-model*
 cache/
 *.proxy.mp4
 
+# === Dossiers de release portables (créés par build.ps1, uploadés sur GitHub Releases, pas dans le dépôt) ===
+Cutbox-V1-win/
+Cutbox-V*-win*/
+*.zip
+
 # === Projets utilisateurs (ne pas versionner le travail de Crédo) ===
 projets/
 *.cutbox.json

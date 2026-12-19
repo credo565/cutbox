@@ -1,6 +1,7 @@
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
-use std::process::Command;
+use std::process::{Child, Command};
+use std::sync::Mutex;
 use tauri::Manager;
 
 #[derive(Serialize)]
@@ -102,24 +103,31 @@ struct Resolution {
     h: u32,
 }
 
-fn trouver_ffmpeg(handle: &tauri::AppHandle) -> Result<PathBuf, String> {
-    let exe_dir = handle
-        .path()
-        .resource_dir()
-        .map_err(|e| e.to_string())?;
+/// Dossier où se trouve Cutbox.exe (portable, marche sur n'importe quel disque).
+fn base_dir() -> PathBuf {
+    std::env::current_exe()
+        .ok()
+        .and_then(|p| p.parent().map(|x| x.to_path_buf()))
+        .unwrap_or_else(|| PathBuf::from("."))
+}
 
-    for candidat in &[
-        exe_dir.join("bin").join("ffmpeg.exe"),
-        exe_dir.join("ffmpeg.exe"),
-        PathBuf::from("bin/ffmpeg.exe"),
-        PathBuf::from("ffmpeg.exe"),
-        PathBuf::from("D:/Cutbox/bin/ffmpeg.exe"),
-    ] {
-        if candidat.exists() {
-            return Ok(candidat.clone());
-        }
+fn trouver_ffmpeg(handle: &tauri::AppHandle) -> Result<PathBuf, String> {
+    let bd = base_dir();
+    let res_dir = handle.path().resource_dir().ok();
+    let mut candidats: Vec<PathBuf> = vec![
+        bd.join("bin").join("ffmpeg.exe"),
+        bd.join("ffmpeg.exe"),
+    ];
+    if let Some(r) = res_dir {
+        candidats.push(r.join("bin").join("ffmpeg.exe"));
+        candidats.push(r.join("ffmpeg.exe"));
     }
-    Err("FFmpeg introuvable. Depose ffmpeg.exe dans D:\\Cutbox\\bin\\.".into())
+    candidats.push(PathBuf::from("bin/ffmpeg.exe"));
+    candidats.push(PathBuf::from("ffmpeg.exe"));
+    for c in &candidats {
+        if c.exists() { return Ok(c.clone()); }
+    }
+    Err("FFmpeg introuvable. Depose ffmpeg.exe dans le dossier bin\\ a cote de Cutbox.exe.".into())
 }
 
 fn encoder_clip(
@@ -383,6 +391,34 @@ fn exporter_simple(
     Ok(sortie)
 }
 
+#[tauri::command]
+fn transcoder_relecture(
+    handle: tauri::AppHandle,
+    entree: String,
+    sortie: String,
+) -> Result<String, String> {
+    let ffmpeg = trouver_ffmpeg(&handle)?;
+    // 540x960 9:16, CRF 30, drawtext timecode bas à droite (HH:MM:SS.ms)
+    let vf = "scale=540:960:force_original_aspect_ratio=decrease,pad=540:960:(ow-iw)/2:(oh-ih)/2:color=black,\
+drawtext=text='%{pts\\:hms}':fontsize=22:fontcolor=white:box=1:boxcolor=black@0.55:boxborderw=6:\
+x=w-tw-14:y=h-th-14";
+    let out = Command::new(&ffmpeg)
+        .args(["-y", "-i"])
+        .arg(&entree)
+        .args(["-vf", vf])
+        .args(["-c:v", "libopenh264", "-b:v", "600k"])
+        .args(["-c:a", "aac", "-b:a", "96k"])
+        .args(["-movflags", "+faststart"])
+        .arg(&sortie)
+        .output()
+        .map_err(|e| format!("FFmpeg relecture : {e}"))?;
+    if !out.status.success() {
+        let err = String::from_utf8_lossy(&out.stderr);
+        return Err(format!("FFmpeg relecture : {}", err.lines().last().unwrap_or("echec")));
+    }
+    Ok(sortie)
+}
+
 fn num_cpus_fallback() -> usize {
     std::thread::available_parallelism()
         .map(|n| n.get())
@@ -426,20 +462,27 @@ fn memoire_totale_go() -> u64 {
 // ---- Transcription : extraction audio + whisper.cpp local ----
 
 fn trouver_whisper(handle: &tauri::AppHandle) -> Option<(PathBuf, PathBuf)> {
-    let exe_dir = handle.path().resource_dir().ok()?;
-    let candidats_bin = [
-        exe_dir.join("bin").join("whisper.exe"),
-        exe_dir.join("whisper.exe"),
-        PathBuf::from("D:/Cutbox/bin/whisper.exe"),
-        PathBuf::from("bin/whisper.exe"),
+    let bd = base_dir();
+    let exe_dir = handle.path().resource_dir().ok();
+    let mut candidats_bin: Vec<PathBuf> = vec![
+        bd.join("bin").join("whisper.exe"),
+        bd.join("whisper.exe"),
     ];
+    if let Some(r) = &exe_dir {
+        candidats_bin.push(r.join("bin").join("whisper.exe"));
+        candidats_bin.push(r.join("whisper.exe"));
+    }
+    candidats_bin.push(PathBuf::from("bin/whisper.exe"));
     let bin = candidats_bin.into_iter().find(|p| p.exists())?;
-    let candidats_mod = [
-        exe_dir.join("bin").join("whisper-model.bin"),
-        exe_dir.join("whisper-model.bin"),
-        PathBuf::from("D:/Cutbox/bin/whisper-model.bin"),
-        PathBuf::from("bin/whisper-model.bin"),
+    let mut candidats_mod: Vec<PathBuf> = vec![
+        bd.join("bin").join("whisper-model.bin"),
+        bd.join("whisper-model.bin"),
     ];
+    if let Some(r) = &exe_dir {
+        candidats_mod.push(r.join("bin").join("whisper-model.bin"));
+        candidats_mod.push(r.join("whisper-model.bin"));
+    }
+    candidats_mod.push(PathBuf::from("bin/whisper-model.bin"));
     let modele = candidats_mod.into_iter().find(|p| p.exists())?;
     Some((bin, modele))
 }
@@ -452,7 +495,7 @@ fn whisper_pret(handle: tauri::AppHandle) -> bool {
 // ---- Proxys automatiques : vidéo basse résolution pour aperçu fluide ----
 
 fn dossier_proxys() -> PathBuf {
-    let dir = PathBuf::from("D:/Cutbox/cache/proxys");
+    let dir = base_dir().join("cache").join("proxys");
     let _ = std::fs::create_dir_all(&dir);
     dir
 }
@@ -585,9 +628,267 @@ fn ouvrir_dossier(chemin: String) -> Result<(), String> {
 // ---- Bibliotheque en ligne : cache local ----
 
 fn dossier_cache() -> PathBuf {
-    let dir = PathBuf::from("D:/Cutbox/cache");
+    let dir = base_dir().join("cache");
     let _ = std::fs::create_dir_all(&dir);
     dir
+}
+
+fn dossier_modeles_ia() -> PathBuf {
+    let dir = base_dir().join("modeles-ia");
+    let _ = std::fs::create_dir_all(&dir);
+    dir
+}
+
+fn trouver_llama_server(handle: &tauri::AppHandle) -> Option<PathBuf> {
+    let bd = base_dir();
+    let exe_dir = handle.path().resource_dir().ok();
+    let mut candidats: Vec<PathBuf> = vec![
+        bd.join("bin").join("llama-server.exe"),
+        bd.join("llama-server.exe"),
+    ];
+    if let Some(r) = exe_dir {
+        candidats.push(r.join("bin").join("llama-server.exe"));
+        candidats.push(r.join("llama-server.exe"));
+    }
+    candidats.push(PathBuf::from("bin/llama-server.exe"));
+    for c in &candidats {
+        if c.exists() { return Some(c.clone()); }
+    }
+    None
+}
+
+#[derive(Default)]
+struct EtatCutiLocal {
+    serveur: Mutex<Option<Child>>,
+    port: Mutex<u16>,
+    modele: Mutex<Option<String>>,
+}
+
+#[derive(Serialize)]
+struct StatutCutiLocal {
+    binaire_present: bool,
+    modele_present: bool,
+    nom_modele: Option<String>,
+    serveur_actif: bool,
+    port: u16,
+    taille_modele_octets: u64,
+    dossier_modeles: String,
+}
+
+#[tauri::command]
+fn cuti_local_statut(
+    handle: tauri::AppHandle,
+    etat: tauri::State<EtatCutiLocal>,
+) -> StatutCutiLocal {
+    let binaire = trouver_llama_server(&handle).is_some();
+    let dossier = dossier_modeles_ia();
+    let mut nom = None;
+    let mut taille = 0u64;
+    if let Ok(iter) = std::fs::read_dir(&dossier) {
+        for e in iter.flatten() {
+            let p = e.path();
+            let nom_f = p.file_name().and_then(|x| x.to_str()).unwrap_or("").to_string();
+            if nom_f.starts_with("mmproj") { continue; }
+            if p.extension().and_then(|x| x.to_str()) == Some("gguf") {
+                if let Ok(m) = e.metadata() {
+                    if m.len() > taille {
+                        taille = m.len();
+                        nom = Some(nom_f);
+                    }
+                }
+            }
+        }
+    }
+    let actif = etat.serveur.lock().ok().and_then(|mut g| g.as_mut().map(|c| c.try_wait().ok().flatten().is_none())).unwrap_or(false);
+    let port = etat.port.lock().map(|g| *g).unwrap_or(0);
+    StatutCutiLocal {
+        binaire_present: binaire,
+        modele_present: nom.is_some(),
+        nom_modele: nom,
+        serveur_actif: actif,
+        port,
+        taille_modele_octets: taille,
+        dossier_modeles: dossier.to_string_lossy().into_owned(),
+    }
+}
+
+#[tauri::command]
+async fn cuti_local_telecharger_modele(url: String, nom_fichier: String) -> Result<String, String> {
+    let dest = dossier_modeles_ia().join(sanitiser(&nom_fichier));
+    if dest.exists() {
+        return Ok(dest.to_string_lossy().into_owned());
+    }
+    let temp = dest.with_extension("gguf.tmp");
+    let out = Command::new("curl.exe")
+        .args(["-L", "--fail", "-o"])
+        .arg(&temp)
+        .arg(&url)
+        .output()
+        .map_err(|e| format!("curl : {e}"))?;
+    if !out.status.success() {
+        let _ = std::fs::remove_file(&temp);
+        return Err(format!("Echec telechargement : {}", String::from_utf8_lossy(&out.stderr).lines().last().unwrap_or("echec")));
+    }
+    std::fs::rename(&temp, &dest).map_err(|e| e.to_string())?;
+    Ok(dest.to_string_lossy().into_owned())
+}
+
+#[tauri::command]
+fn cuti_local_demarrer(
+    handle: tauri::AppHandle,
+    etat: tauri::State<EtatCutiLocal>,
+    port: u16,
+    ctx_tokens: u32,
+    threads: u32,
+) -> Result<String, String> {
+    // Si déjà en cours, ne rien faire
+    if let Ok(mut g) = etat.serveur.lock() {
+        if let Some(c) = g.as_mut() {
+            if c.try_wait().map(|x| x.is_none()).unwrap_or(false) {
+                return Ok(format!("Déjà en cours sur le port {}", etat.port.lock().map(|p| *p).unwrap_or(0)));
+            }
+            *g = None;
+        }
+    }
+    let binaire = trouver_llama_server(&handle)
+        .ok_or_else(|| "llama-server.exe introuvable (depose-le dans D:\\Cutbox\\bin\\).".to_string())?;
+    // Choisir le plus gros .gguf du dossier modèles (en écartant les mmproj)
+    let dossier = dossier_modeles_ia();
+    let candidat: Option<(PathBuf, u64)> = if let Ok(iter) = std::fs::read_dir(&dossier) {
+        let mut meilleur: Option<(PathBuf, u64)> = None;
+        for e in iter.flatten() {
+            let p = e.path();
+            let nom_f = p.file_name().and_then(|x| x.to_str()).unwrap_or("").to_string();
+            if nom_f.starts_with("mmproj") { continue; }
+            if p.extension().and_then(|x| x.to_str()) == Some("gguf") {
+                if let Ok(m) = e.metadata() {
+                    if meilleur.as_ref().map(|(_, t)| m.len() > *t).unwrap_or(true) {
+                        meilleur = Some((p.clone(), m.len()));
+                    }
+                }
+            }
+        }
+        meilleur
+    } else { None };
+    let (chemin_modele, _) = candidat.ok_or_else(|| "Aucun modèle .gguf dans D:\\Cutbox\\modeles-ia\\.".to_string())?;
+    let nom = chemin_modele.file_name().and_then(|x| x.to_str()).unwrap_or("").to_string();
+
+    // Chercher le mmproj compagnon (préfixe "mmproj-")
+    let mut chemin_mmproj: Option<PathBuf> = None;
+    if let Ok(iter) = std::fs::read_dir(&dossier) {
+        for e in iter.flatten() {
+            let p = e.path();
+            let nom_f = p.file_name().and_then(|x| x.to_str()).unwrap_or("").to_string();
+            if nom_f.starts_with("mmproj") && p.extension().and_then(|x| x.to_str()) == Some("gguf") {
+                chemin_mmproj = Some(p);
+                break;
+            }
+        }
+    }
+
+    let mut cmd = Command::new(&binaire);
+    cmd.args(["-m"]).arg(&chemin_modele)
+        .args(["--host", "127.0.0.1"])
+        .args(["--port", &port.to_string()])
+        .args(["-c", &ctx_tokens.to_string()])
+        .args(["-t", &threads.to_string()])
+        .args(["--log-disable"]);
+    if let Some(mm) = &chemin_mmproj {
+        cmd.args(["--mmproj"]).arg(mm);
+    }
+    let child = cmd.spawn()
+        .map_err(|e| format!("Impossible de lancer llama-server : {e}"))?;
+    if let Ok(mut g) = etat.serveur.lock() { *g = Some(child); }
+    if let Ok(mut g) = etat.port.lock() { *g = port; }
+    if let Ok(mut g) = etat.modele.lock() { *g = Some(nom.clone()); }
+    Ok(format!("Serveur local démarré (port {}, modèle {}).", port, nom))
+}
+
+// OAuth 2.0 loopback helper : écoute 127.0.0.1:<port>, ouvre le navigateur
+// sur Google, attend le callback avec ?code=..., renvoie le code.
+#[tauri::command]
+async fn oauth_loopback(url: String, port: u16, timeout_s: u64) -> Result<String, String> {
+    use std::io::{BufRead, BufReader, Write};
+    use std::net::TcpListener;
+    use std::time::Duration;
+
+    let addr = format!("127.0.0.1:{port}");
+    let listener = TcpListener::bind(&addr).map_err(|e| format!("Bind {addr} : {e}"))?;
+    listener.set_nonblocking(false).ok();
+
+    // Ouvrir le navigateur par défaut
+    #[cfg(target_os = "windows")]
+    {
+        let _ = Command::new("cmd").args(["/C", "start", "", &url]).spawn();
+    }
+    #[cfg(not(target_os = "windows"))]
+    {
+        let _ = Command::new("xdg-open").arg(&url).spawn();
+    }
+
+    // Attendre un callback (bloquant, borné par timeout)
+    let (tx, rx) = std::sync::mpsc::channel::<Result<String, String>>();
+    std::thread::spawn(move || {
+        if let Ok((mut stream, _)) = listener.accept() {
+            let reader = BufReader::new(stream.try_clone().unwrap());
+            let mut lignes = reader.lines();
+            let premiere = lignes.next().and_then(|l| l.ok()).unwrap_or_default();
+            // Format : "GET /?code=XYZ&state=... HTTP/1.1"
+            let mut code = None;
+            if let Some(q) = premiere.split_whitespace().nth(1) {
+                for (k, v) in url_params(q) {
+                    if k == "code" { code = Some(v); }
+                    else if k == "error" { let _ = tx.send(Err(format!("OAuth refusé : {}", v))); return; }
+                }
+            }
+            let corps = "<html><body style='font:16px system-ui;text-align:center;padding:40px'><h2>✓ Connexion Google réussie</h2><p>Tu peux fermer cette fenêtre et revenir à Cutbox.</p></body></html>";
+            let _ = write!(stream, "HTTP/1.1 200 OK\r\nContent-Type: text/html; charset=utf-8\r\nContent-Length: {}\r\n\r\n{}", corps.len(), corps);
+            if let Some(c) = code { let _ = tx.send(Ok(c)); }
+            else { let _ = tx.send(Err("Pas de code dans le callback.".into())); }
+        } else {
+            let _ = tx.send(Err("Connexion locale refusée.".into()));
+        }
+    });
+
+    match rx.recv_timeout(Duration::from_secs(timeout_s)) {
+        Ok(r) => r,
+        Err(_) => Err("Délai dépassé (3 min). Reessaie.".into()),
+    }
+}
+
+fn url_params(q: &str) -> Vec<(String, String)> {
+    let q = q.trim_start_matches('/');
+    let q = q.strip_prefix('?').unwrap_or(q);
+    q.split('&').filter_map(|p| {
+        let mut it = p.splitn(2, '=');
+        let k = it.next()?.to_string();
+        let v = it.next().unwrap_or("").to_string();
+        Some((k, urldec(&v)))
+    }).collect()
+}
+
+fn urldec(s: &str) -> String {
+    let mut out = String::new();
+    let mut it = s.chars().peekable();
+    while let Some(c) = it.next() {
+        if c == '%' {
+            let h: String = it.by_ref().take(2).collect();
+            if let Ok(n) = u8::from_str_radix(&h, 16) { out.push(n as char); }
+        } else if c == '+' { out.push(' '); } else { out.push(c); }
+    }
+    out
+}
+
+#[tauri::command]
+fn cuti_local_arreter(etat: tauri::State<EtatCutiLocal>) -> Result<(), String> {
+    if let Ok(mut g) = etat.serveur.lock() {
+        if let Some(mut c) = g.take() {
+            let _ = c.kill();
+            let _ = c.wait();
+        }
+    }
+    if let Ok(mut g) = etat.port.lock() { *g = 0; }
+    Ok(())
 }
 
 #[tauri::command]
@@ -712,6 +1013,7 @@ pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_fs::init())
+        .manage(EtatCutiLocal::default())
         .invoke_handler(tauri::generate_handler![
             mesurer_machine,
             exporter_simple,
@@ -728,6 +1030,12 @@ pub fn run() {
             ouvrir_dossier,
             detecter_scenes,
             nettoyer_audio,
+            transcoder_relecture,
+            cuti_local_statut,
+            cuti_local_telecharger_modele,
+            cuti_local_demarrer,
+            cuti_local_arreter,
+            oauth_loopback,
         ])
         .run(tauri::generate_context!())
         .expect("echec du lancement de Cutbox");

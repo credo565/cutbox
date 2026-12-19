@@ -1,0 +1,51 @@
+# === Dépendances ===
+node_modules/
+package-lock.json.bak
+
+# === Builds ===
+dist/
+build/
+src-tauri/target/
+src-tauri/gen/
+
+# === Binaires embarqués (trop lourds pour git, chacun les télécharge) ===
+bin/*.exe
+bin/*.dll
+bin/*.bin
+bin/whisper-model*
+!bin/README.md
+!bin/.gitkeep
+
+# === Cache et proxys (régénérables) ===
+cache/
+*.proxy.mp4
+
+# === Projets utilisateurs (ne pas versionner le travail de Crédo) ===
+projets/
+*.cutbox.json
+sauvegardes/
+
+# === IDE / éditeur ===
+.vscode/
+.idea/
+*.swp
+*.swo
+.DS_Store
+Thumbs.db
+
+# === Logs ===
+*.log
+npm-debug.log*
+
+# === Env et secrets ===
+.env
+.env.local
+reglages.local.json
+
+# === Exemples lourds (garder le JSON, pas les médias) ===
+exemples/*/medias/*.mp4
+exemples/*/medias/*.mov
+exemples/*/medias/*.mp3
+exemples/*/medias/*.wav
+exemples/*/medias/*.jpg
+exemples/*/medias/*.png

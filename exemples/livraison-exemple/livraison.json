@@ -1,0 +1,53 @@
+{
+  "format": "cutbox-livraison-v1",
+  "nom": "Pub sport - exemple",
+  "ratio": "9:16",
+  "resolution": { "l": 1080, "h": 1920 },
+  "fps": 30,
+  "regles_utilisateur": "Coupes toutes les 2-3s. Pause de 300ms entre les phrases de la voix off. Jamais plus de 5s sur un plan fixe. Sous-titres en bas, pas au milieu. Musique à -18 dB sous la voix.",
+  "medias": [
+    { "id": "m1", "fichier": "medias/rush-sport-1.mp4", "type": "video" },
+    { "id": "m2", "fichier": "medias/rush-sport-2.mp4", "type": "video" },
+    { "id": "m3", "fichier": "medias/rush-sport-3.mp4", "type": "video" },
+    { "id": "m4", "fichier": "medias/voix-off.mp3", "type": "audio" },
+    { "id": "m5", "fichier": "medias/musique.mp3", "type": "audio" }
+  ],
+  "pistes": [
+    {
+      "type": "video",
+      "nom": "Vidéo principale",
+      "clips": [
+        { "media": "m1", "debut_ms": 0,    "in_ms": 500,  "out_ms": 2800, "filtre": "chaud" },
+        { "media": "m2", "debut_ms": 2300, "in_ms": 0,    "out_ms": 2200, "filtre": "aucun" },
+        { "media": "m3", "debut_ms": 4500, "in_ms": 1200, "out_ms": 4700, "filtre": "contraste" }
+      ]
+    },
+    {
+      "type": "audio",
+      "nom": "Voix off",
+      "clips": [
+        { "media": "m4", "debut_ms": 200, "duree_ms": 7500, "volume": 1.2 }
+      ]
+    },
+    {
+      "type": "audio",
+      "nom": "Musique",
+      "clips": [
+        { "media": "m5", "debut_ms": 0, "duree_ms": 8000, "volume": 0.3 }
+      ]
+    },
+    {
+      "type": "texte",
+      "nom": "Sous-titres",
+      "clips": [
+        { "debut_ms": 300,  "duree_ms": 1800, "texte": "Chaque matin." },
+        { "debut_ms": 2400, "duree_ms": 1800, "texte": "Un pas de plus." },
+        { "debut_ms": 4600, "duree_ms": 3000, "texte": "Pour aller plus loin." }
+      ]
+    }
+  ],
+  "marqueurs": [
+    { "ms": 2300, "nom": "Coupe 1" },
+    { "ms": 4500, "nom": "Coupe 2" }
+  ]
+}

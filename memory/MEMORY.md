@@ -1,0 +1,2 @@
+- [Tester avant de rendre](feedback_test_before_handoff.md) — ouvrir localhost:1420 et dispatcher des événements pour vérifier chaque geste UI avant de dire à Crédo que c'est prêt.
+- [Annoncer et laisser tester](feedback_workflow_annonce_et_teste.md) — finir chaque réponse par une liste courte de 3–6 gestes testables, attendre son retour.

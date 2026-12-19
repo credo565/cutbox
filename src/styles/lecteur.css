@@ -1,0 +1,257 @@
+.panel-player .panel-body {
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.lecteur {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.lecteur-cadre {
+  flex: 1;
+  background: #0a0a0a;
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  padding: var(--s-3);
+}
+
+.lecteur-vue {
+  background: #000;
+  position: relative;
+  max-width: 100%;
+  max-height: 100%;
+  aspect-ratio: 9 / 16;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.4);
+}
+
+.lecteur-vue video {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  display: none;
+}
+
+.lecteur-vue .welcome {
+  position: absolute;
+  inset: 0;
+}
+
+/* Cadre de transformation avec poignées sur la vidéo */
+.lecteur-transform {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.lecteur-transform.actif { pointer-events: auto; }
+.lt-rect {
+  position: absolute;
+  inset: 0;
+  border: 1.5px dashed rgba(255,255,255,0.5);
+  cursor: move;
+  transform-origin: center center;
+}
+.lt-poignee {
+  position: absolute;
+  width: 12px;
+  height: 12px;
+  background: #fff;
+  border: 1px solid #111;
+  border-radius: 50%;
+  box-shadow: 0 1px 4px rgba(0,0,0,0.6);
+  box-sizing: border-box;
+}
+.lt-nw { top: -6px; left: -6px; cursor: nwse-resize; }
+.lt-ne { top: -6px; right: -6px; cursor: nesw-resize; }
+.lt-sw { bottom: -6px; left: -6px; cursor: nesw-resize; }
+.lt-se { bottom: -6px; right: -6px; cursor: nwse-resize; }
+.lt-n  { top: -6px; left: 50%; transform: translateX(-50%); width: 24px; height: 8px; border-radius: 4px; cursor: ns-resize; }
+.lt-s  { bottom: -6px; left: 50%; transform: translateX(-50%); width: 24px; height: 8px; border-radius: 4px; cursor: ns-resize; }
+.lt-w  { left: -6px; top: 50%; transform: translateY(-50%); width: 8px; height: 24px; border-radius: 4px; cursor: ew-resize; }
+.lt-e  { right: -6px; top: 50%; transform: translateY(-50%); width: 8px; height: 24px; border-radius: 4px; cursor: ew-resize; }
+.lt-rot {
+  position: absolute;
+  top: -32px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 16px;
+  height: 16px;
+  background: var(--accent);
+  border: 2px solid #fff;
+  border-radius: 50%;
+  cursor: grab;
+}
+.lt-rot::before {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 100%;
+  width: 1px;
+  height: 20px;
+  background: rgba(255,255,255,0.6);
+}
+.lecteur-transform:not(.actif) { display: none; }
+
+.calque-sous-titres {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  display: flex;
+  flex-direction: column;
+}
+.calque-sous-titres[data-vertical="haut"]    { justify-content: flex-start; }
+.calque-sous-titres[data-vertical="middle"]  { justify-content: center; }
+.calque-sous-titres[data-vertical="bottom"]  { justify-content: flex-end; }
+
+.calque-sous-titres .sous-titre {
+  display: none;
+  margin: 8% 4%;
+  padding: 0.3em 0.6em;
+  border-radius: 6px;
+  line-height: 1.2;
+  text-shadow: 0 1px 2px rgba(0,0,0,.8);
+  white-space: pre-wrap;
+  word-wrap: break-word;
+}
+
+.ratio-select {
+  background: var(--raised);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  padding: 2px 8px;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.ratio-select:hover { border-color: var(--accent); }
+
+.player-barre-bas {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  padding: 6px var(--s-3);
+  background: var(--panel);
+  border-top: 1px solid var(--border);
+}
+
+.vu-meter {
+  display: flex;
+  gap: 2px;
+  align-items: center;
+}
+.vu-barre {
+  width: 80px;
+  height: 6px;
+  background: var(--border);
+  border-radius: 3px;
+  overflow: hidden;
+  position: relative;
+}
+.vu-fill {
+  position: absolute;
+  left: 0; top: 0; bottom: 0;
+  width: 0%;
+  background: linear-gradient(90deg, #14C38E 0%, #14C38E 60%, #e5c43a 75%, #e24e4e 95%);
+  transition: width 60ms linear;
+}
+
+.lecteur-controles {
+  display: flex;
+  align-items: center;
+  gap: var(--s-3);
+  padding: var(--s-2) var(--s-3);
+  background: var(--panel);
+  border-top: 1px solid var(--border);
+}
+
+.lecteur-controles .btn {
+  font-size: 14px;
+  min-width: 32px;
+}
+
+.lecteur-temps {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  color: var(--text-muted);
+  min-width: 48px;
+  text-align: center;
+}
+
+#lecteur-barre {
+  flex: 1;
+  appearance: none;
+  background: transparent;
+  height: 16px;
+  cursor: pointer;
+}
+
+#lecteur-barre::-webkit-slider-runnable-track {
+  height: 4px;
+  background: var(--border);
+  border-radius: 2px;
+}
+
+#lecteur-barre::-webkit-slider-thumb {
+  appearance: none;
+  width: 14px;
+  height: 14px;
+  background: var(--accent);
+  border-radius: 50%;
+  margin-top: -5px;
+  cursor: grab;
+}
+
+.btn-plein-ecran {
+  padding: 4px 10px;
+  font-size: 14px;
+  color: var(--text-muted);
+}
+.btn-plein-ecran:hover { color: var(--text); background: var(--raised); }
+
+/* Mode plein écran : le lecteur prend tout, contrôles en surcouche */
+body.plein-ecran .panel-player {
+  background: #000;
+}
+body.plein-ecran .panel-header { display: none; }
+body.plein-ecran .player-barre-bas {
+  position: absolute;
+  left: 0; right: 0; bottom: 0;
+  background: rgba(0,0,0,0.75);
+  border: none;
+  z-index: 10;
+}
+body.plein-ecran .lecteur-controles {
+  background: rgba(0,0,0,0.75);
+}
+
+.btn-clavier {
+  padding: 2px 8px;
+  font-size: 16px;
+  line-height: 1;
+  color: var(--text-muted);
+  border-radius: 4px;
+}
+.btn-clavier:hover {
+  color: var(--text);
+  background: var(--raised);
+}
+
+.profil-machine {
+  font-size: 11px;
+  color: var(--text-muted);
+  font-family: var(--font-mono);
+  padding: 2px 6px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+}

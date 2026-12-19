@@ -1,0 +1,82 @@
+/* Cutbox — thème unique, conforme à charte/charte-graphique.md
+   Aucun composant ne doit utiliser un hex en dur : utiliser les variables. */
+
+:root[data-theme="dark"] {
+  --bg: #0F1115;
+  --panel: #171A21;
+  --raised: #1F232C;
+  --border: #2A2F3A;
+  --border-strong: #6B7384;
+  --text: #E8EAEE;
+  --text-muted: #9AA1AE;
+  --accent: #14C38E;
+  --accent-text: #14161B;
+
+  --success: #2FBF71;
+  --warning: #F5B93A;
+  --error: #E5484D;
+  --info: #4C8DFF;
+
+  --track-video: #3E7BFA;
+  --track-audio: #19C3D6;
+  --track-text: #F5B93A;
+  --track-fx: #B05CF0;
+  --keyframe: #FFD54A;
+  --playhead: #14C38E;
+  --selection: #FFFFFF;
+
+  --btn-secondary-bg: #1F232C;
+  --btn-secondary-border: #6B7384;
+  --btn-secondary-text: #E8EAEE;
+}
+
+:root[data-theme="light"] {
+  --bg: #F5F4F1;
+  --panel: #FFFFFF;
+  --raised: #ECEAE5;
+  --border: #D9D6CF;
+  --border-strong: #6B7280;
+  --text: #1A1D23;
+  --text-muted: #4B5260;
+  --accent: #14C38E;
+  --accent-text: #14161B;
+  --accent-ink: #0B7A56;
+
+  --success: #2FBF71;
+  --warning: #F5B93A;
+  --error: #E5484D;
+  --info: #4C8DFF;
+
+  --track-video: #3E7BFA;
+  --track-audio: #19C3D6;
+  --track-text: #F5B93A;
+  --track-fx: #B05CF0;
+  --keyframe: #FFD54A;
+  --playhead: #14C38E;
+  --selection: #14161B;
+
+  --btn-secondary-bg: #FFFFFF;
+  --btn-secondary-border: #6B7280;
+  --btn-secondary-text: #1A1D23;
+}
+
+:root {
+  --font-ui: 'Inter', 'Segoe UI', system-ui, sans-serif;
+  --font-mono: 'JetBrains Mono', 'Consolas', monospace;
+
+  --s-1: 4px;
+  --s-2: 8px;
+  --s-3: 12px;
+  --s-4: 16px;
+  --s-6: 24px;
+
+  --r-clip: 4px;
+  --r-btn: 6px;
+  --r-card: 10px;
+
+  --dur: 140ms;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root { --dur: 0ms; }
+}

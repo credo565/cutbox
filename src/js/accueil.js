@@ -1,0 +1,287 @@
+// Écran d'accueil à la CapCut : barre latérale, bouton "Créer un projet",
+// grille des projets récents avec vignettes. Rend l'éditeur masqué tant qu'aucun
+// projet n'est actif.
+
+import { projet, trierPistes, initSequences } from './projet.js';
+import { emit } from './events.js';
+
+const CLE_RECENTS = 'cutbox-projets-recents';
+
+function lireRecents() {
+  try { return JSON.parse(localStorage.getItem(CLE_RECENTS) || '[]'); } catch { return []; }
+}
+function sauverRecents(l) {
+  localStorage.setItem(CLE_RECENTS, JSON.stringify(l.slice(0, 40)));
+}
+
+export function enregistrerDansRecents(p) {
+  const liste = lireRecents().filter((x) => x.id !== p.id);
+  liste.unshift({
+    id: p.id,
+    nom: p.nom,
+    chemin: p.chemin || null,
+    vignette: p.vignette || null,
+    modifie: new Date().toISOString(),
+    duree_ms: p.duree_ms || 0,
+  });
+  sauverRecents(liste);
+}
+
+function fmtDuree(ms) {
+  const s = Math.floor((ms || 0) / 1000);
+  const m = Math.floor(s / 60);
+  const r = s % 60;
+  return `${String(m).padStart(2, '0')}:${String(r).padStart(2, '0')}`;
+}
+function fmtTaille(_n) { return ''; }
+
+function creerProjet() {
+  projet.id = `p${Date.now().toString(36)}`;
+  projet.nom = `Projet ${new Date().toLocaleDateString('fr-FR')}`;
+  projet.duree_ms = 0;
+  projet.medias = [];
+  projet.pistes = [
+    { id: 't1', type: 'texte', nom: 'Sous-titres', verrou: false, muet: false, solo: false, cache: false, clips: [] },
+    { id: 'v1', type: 'video', nom: 'Vidéo 1', verrou: false, muet: false, solo: false, cache: false, clips: [] },
+    { id: 'a1', type: 'audio', nom: 'Audio 1', verrou: false, muet: false, solo: false, clips: [] },
+  ];
+  projet.marqueurs = [];
+  projet.sequences = [];
+  initSequences();
+  trierPistes();
+  enregistrerDansRecents(projet);
+  emit('projet:ouvert', projet);
+  emit('medias:change', projet.medias);
+  emit('timeline:change', projet.pistes);
+  masquerAccueil();
+}
+
+function masquerAccueil() {
+  const a = document.getElementById('accueil');
+  if (a) a.hidden = true;
+  document.body.classList.remove('mode-accueil');
+}
+function afficherAccueil() {
+  const a = document.getElementById('accueil');
+  if (a) a.hidden = false;
+  document.body.classList.add('mode-accueil');
+  rendreGrille();
+}
+
+function rendreGrille() {
+  const grille = document.getElementById('accueil-grille');
+  if (!grille) return;
+  const liste = lireRecents();
+  grille.innerHTML = '';
+  if (!liste.length) {
+    const vide = document.createElement('div');
+    vide.className = 'accueil-vide';
+    vide.textContent = 'Aucun projet récent. Clique sur "+ Créer un projet" pour commencer.';
+    grille.appendChild(vide);
+    return;
+  }
+  for (const p of liste) {
+    const c = document.createElement('div');
+    c.className = 'accueil-carte';
+    c.innerHTML = `
+      <div class="accueil-vignette">
+        ${p.vignette ? `<img src="${p.vignette}" alt="" />` : '<span>🎬</span>'}
+        <span class="accueil-duree">${fmtDuree(p.duree_ms)}</span>
+      </div>
+      <div class="accueil-nom">${p.nom}</div>
+      <div class="accueil-date">${new Date(p.modifie).toLocaleDateString('fr-FR')}</div>
+    `;
+    c.addEventListener('click', () => ouvrirProjet(p));
+    grille.appendChild(c);
+  }
+}
+
+async function ouvrirProjet(p) {
+  if (p.chemin) {
+    try {
+      const { ouvrir } = await import('./projet-io.js');
+      await ouvrir(p.chemin);
+      masquerAccueil();
+      return;
+    } catch {}
+  }
+  // Pas de chemin : on ouvre un projet vide portant son nom.
+  creerProjet();
+  projet.nom = p.nom;
+  emit('projet:ouvert', projet);
+}
+
+export function monterAccueil() {
+  const existant = document.getElementById('accueil');
+  if (existant) existant.remove();
+  const accueil = document.createElement('div');
+  accueil.id = 'accueil';
+  accueil.className = 'accueil';
+  accueil.innerHTML = `
+    <aside class="accueil-nav">
+      <div class="accueil-marque">
+        <img src="/icones/icone-sombre.svg" alt="" onerror="this.style.display='none'"/>
+        <strong>Cutbox</strong>
+      </div>
+      <nav>
+        <button class="actif" data-nav="accueil"><span>🏠</span> Accueil</button>
+        <button data-nav="modeles"><span>🎞</span> Modèles</button>
+        <button data-nav="ia"><span>✦</span> Créer avec l'IA</button>
+        <button data-nav="outils"><span>⚙</span> Autres outils</button>
+      </nav>
+      <div class="accueil-section-nav">Gestion</div>
+      <nav>
+        <button data-nav="bibliotheque"><span>📚</span> Bibliothèque</button>
+        <button data-nav="services"><span>🧩</span> Mes services</button>
+        <button data-nav="espaces"><span>☁</span> Espaces</button>
+      </nav>
+      <div class="accueil-bas">
+        <button class="btn btn-ghost" data-nav="reglages">Réglages</button>
+      </div>
+    </aside>
+    <main class="accueil-contenu" id="accueil-main"></main>
+  `;
+  document.body.appendChild(accueil);
+  // Navigation sidebar
+  accueil.querySelectorAll('[data-nav]').forEach((bt) => {
+    bt.addEventListener('click', async () => {
+      accueil.querySelectorAll('[data-nav]').forEach((b) => b.classList.remove('actif'));
+      bt.classList.add('actif');
+      const nav = bt.dataset.nav;
+      if (nav === 'reglages') { const { ouvrirReglages } = await import('./reglages.js'); ouvrirReglages(); return; }
+      rendreVue(nav);
+    });
+  });
+  rendreVue('accueil');
+  if (!projet.id) afficherAccueil();
+}
+
+function rendreVue(nav) {
+  const main = document.getElementById('accueil-main');
+  if (!main) return;
+  if (nav === 'accueil') {
+    main.innerHTML = `
+      <div class="accueil-creer">
+        <button class="accueil-bouton-creer" id="accueil-creer-projet"><span class="plus">+</span> Créer un projet</button>
+      </div>
+      <h2 class="accueil-section">Projets récents</h2>
+      <div class="accueil-grille" id="accueil-grille"></div>
+    `;
+    document.getElementById('accueil-creer-projet').addEventListener('click', creerProjet);
+    rendreGrille();
+    return;
+  }
+  if (nav === 'espaces') { rendreEspaces(main); return; }
+  if (nav === 'services') {
+    import('./mes-services.js').then((m) => m.monterServices(main));
+    return;
+  }
+  if (nav === 'bibliotheque') {
+    main.innerHTML = `
+      <h2 class="accueil-section">Bibliothèque</h2>
+      <p class="accueil-vide">Tes médias et modèles enregistrés. À brancher dans la prochaine étape.</p>
+    `;
+    return;
+  }
+  if (nav === 'outils') { rendreOutils(main); return; }
+  if (nav === 'ia') { rendreIA(main); return; }
+  main.innerHTML = `
+    <h2 class="accueil-section">${nav}</h2>
+    <p class="accueil-vide">Bientôt disponible.</p>
+  `;
+}
+
+function rendreOutils(main) {
+  main.innerHTML = `
+    <h2 class="accueil-section">Autres outils</h2>
+    <div class="accueil-grille-outils">
+      <button class="outil-carte" data-action="livraison-importer">
+        <div class="outil-icone">📦</div>
+        <div class="outil-nom">Importer une livraison IA</div>
+        <div class="outil-desc">Charger un dossier produit par une IA externe (Claude, autre) : médias + plan de montage. Rien n'est aplati, tout reste modifiable.</div>
+      </button>
+      <button class="outil-carte" data-action="decrire-tous-medias">
+        <div class="outil-icone">👁</div>
+        <div class="outil-nom">Décrire tous les médias</div>
+        <div class="outil-desc">Analyse visuelle (Groq Vision) pour rechercher ensuite par contenu.</div>
+      </button>
+      <button class="outil-carte" data-action="detecter-scenes">
+        <div class="outil-icone">✂</div>
+        <div class="outil-nom">Détecter les scènes</div>
+        <div class="outil-desc">Découpe un rush aux changements de plan.</div>
+      </button>
+      <button class="outil-carte" data-action="serie-pubs">
+        <div class="outil-icone">📐</div>
+        <div class="outil-nom">Série de pubs (9:16 / 1:1 / 4:5…)</div>
+        <div class="outil-desc">Dupliquer la séquence dans chaque format.</div>
+      </button>
+    </div>
+  `;
+  main.querySelectorAll('.outil-carte').forEach(b => {
+    b.addEventListener('click', async () => {
+      const { executer } = await import('./actions.js');
+      executer(b.dataset.action);
+    });
+  });
+}
+
+function rendreIA(main) {
+  main.innerHTML = `
+    <h2 class="accueil-section">Créer avec l'IA</h2>
+    <div class="accueil-grille-outils">
+      <button class="outil-carte" data-action="cuti-ouvrir">
+        <div class="outil-icone">🪄</div>
+        <div class="outil-nom">Ouvrir Cuti (assistante)</div>
+        <div class="outil-desc">Discute avec Cuti, demande-lui d'observer ton montage ou d'agir.</div>
+      </button>
+      <button class="outil-carte" data-action="livraison-importer">
+        <div class="outil-icone">📦</div>
+        <div class="outil-nom">Importer une livraison IA</div>
+        <div class="outil-desc">Charger un dossier produit par une IA externe : médias + plan JSON. Chaque élément reste sur sa piste.</div>
+      </button>
+    </div>
+    <p class="aide" style="margin-top:16px">Format de livraison : dossier avec <code>livraison.json</code> + sous-dossier <code>medias/</code>. Voir <code>D:\\Cutbox\\exemples\\livraison-exemple\\</code>.</p>
+  `;
+  main.querySelectorAll('.outil-carte').forEach(b => {
+    b.addEventListener('click', async () => {
+      const { executer } = await import('./actions.js');
+      executer(b.dataset.action);
+    });
+  });
+}
+
+async function rendreEspaces(main) {
+  const { getCatalogue, carteService, surChangement, getTousConnectes } = await import('./services.js');
+  surChangement(() => rendreEspaces(main));
+  const cat = getCatalogue();
+  const connectes = getTousConnectes();
+  main.innerHTML = `
+    <div class="espaces-haut">
+      <h2 class="accueil-section" style="margin-bottom:4px">Espaces cloud</h2>
+      <p class="aide" style="margin:0">Connecte un ou plusieurs comptes pour synchroniser tes projets et médias entre PC. Tu peux combiner Google Drive (15 Go), TeraBox (1 To) et MEGA (20 Go, chiffré) selon tes besoins.</p>
+    </div>
+    ${connectes.length ? `<p class="aide" style="margin-top:12px"><strong>${connectes.length}</strong> service${connectes.length>1?'s':''} connecté${connectes.length>1?'s':''} : ${connectes.map((c)=>c.nom).join(', ')}.</p>` : ''}
+    <div class="svc-grille" id="svc-grille"></div>
+  `;
+
+  const grille = main.querySelector('#svc-grille');
+  for (const id of Object.keys(cat)) grille.appendChild(carteService(id));
+}
+
+async function ouvrirDansWebview(url, titre) {
+  try {
+    const { WebviewWindow } = await import('@tauri-apps/api/webviewWindow');
+    const win = new WebviewWindow(`web-${Date.now()}`, {
+      url,
+      title: titre || 'Cutbox',
+      width: 1100,
+      height: 760,
+      resizable: true,
+    });
+    win.once('tauri://error', () => window.open(url, '_blank'));
+  } catch {
+    window.open(url, '_blank');
+  }
+}
+
+export { afficherAccueil, masquerAccueil };

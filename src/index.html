@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Cutbox</title>
+  <link rel="icon" type="image/svg+xml" href="/icones/icone-sombre.svg" />
+  <link rel="stylesheet" href="./styles/theme.css" />
+  <link rel="stylesheet" href="./styles/layout.css" />
+  <link rel="stylesheet" href="./styles/medias.css" />
+  <link rel="stylesheet" href="./styles/lecteur.css" />
+  <link rel="stylesheet" href="./styles/timeline.css" />
+  <link rel="stylesheet" href="./styles/drag.css" />
+  <link rel="stylesheet" href="./styles/inspecteur.css" />
+  <link rel="stylesheet" href="./styles/barre-outils.css" />
+  <link rel="stylesheet" href="./styles/recadrer.css" />
+  <link rel="stylesheet" href="./styles/accueil.css" />
+</head>
+<body>
+  <!-- Écran de démarrage : logo Cutbox + statut pendant mesure machine & chargement -->
+  <div id="splash" class="splash">
+    <div class="splash-logo">
+      <img src="/icones/icone-sombre.svg" alt="Cutbox" onerror="this.style.display='none'"/>
+    </div>
+    <div class="splash-nom">Cutbox</div>
+    <div class="splash-tagline">Coupe vite. Livre propre.</div>
+    <div class="splash-barre"><div class="splash-progres" id="splash-progres"></div></div>
+    <div class="splash-statut" id="splash-statut">Démarrage…</div>
+  </div>
+
+  <div id="app">
+    <header class="titlebar">
+      <div class="brand">
+        <img src="/icones/logo-horizontal-sombre.svg" alt="Cutbox" onerror="this.style.display='none'" />
+      </div>
+      <nav class="menu">
+        <button type="button" id="menu-fichier">Fichier</button>
+        <button type="button" id="menu-edition">Édition</button>
+        <button type="button" id="menu-affichage">Affichage</button>
+        <button type="button" id="menu-aide">Aide</button>
+      </nav>
+      <div style="flex:1"></div>
+      <span class="profil-machine" id="profil-machine" title="Profil de performance"></span>
+      <button class="btn btn-ghost" type="button" id="btn-theme" title="Changer de thème">🌙</button>
+      <button class="btn btn-primary" type="button" id="btn-export">Exporter</button>
+    </header>
+
+    <section class="panel-media" aria-label="Médias">
+      <div class="panel-header">
+        <nav class="onglets" id="onglets-medias">
+          <button type="button" class="onglet actif" data-onglet="medias" title="Médias"><span>🎬</span> Médias</button>
+          <button type="button" class="onglet" data-onglet="son" title="Son"><span>♪</span> Son</button>
+          <button type="button" class="onglet" data-onglet="biblio" title="Bibliothèque"><span>🔍</span> Bibliothèque</button>
+          <button type="button" class="onglet" data-onglet="favoris" title="Favoris"><span>★</span> Favoris</button>
+          <button type="button" class="onglet" data-onglet="textes" title="Texte"><span>T</span> Texte</button>
+          <button type="button" class="onglet" data-onglet="stickers" title="Stickers"><span>😀</span> Stickers</button>
+          <button type="button" class="onglet" data-onglet="filtres" title="Filtres"><span>◐</span> Filtres</button>
+          <button type="button" class="onglet" data-onglet="effets" title="Effets"><span>✦</span> Effets</button>
+          <button type="button" class="onglet" data-onglet="transitions" title="Transitions"><span>⇄</span> Transitions</button>
+          <button type="button" class="onglet" data-onglet="legendes" title="Légendes"><span>CC</span> Légendes</button>
+          <button type="button" class="onglet" data-onglet="ajustement" title="Ajustement"><span>⚖</span> Ajustement</button>
+          <button type="button" class="onglet" data-onglet="modeles" title="Modèles"><span>▦</span> Modèles</button>
+        </nav>
+        <div style="flex:1"></div>
+        <button class="btn btn-ghost" id="btn-import" type="button">+ Importer</button>
+      </div>
+      <div class="panel-body">
+        <div id="media-list" data-vue="medias"></div>
+        <div id="son-area" data-vue="son" hidden></div>
+        <div id="biblio-area" data-vue="biblio" hidden></div>
+        <div id="favoris-area" data-vue="favoris" hidden></div>
+        <div id="textes-area" data-vue="textes" hidden></div>
+        <div id="stickers-area" data-vue="stickers" hidden></div>
+        <div id="filtres-area" data-vue="filtres" hidden></div>
+        <div id="effets-area" data-vue="effets" hidden></div>
+        <div id="transitions-area" data-vue="transitions" hidden></div>
+        <div id="legendes-area" data-vue="legendes" hidden></div>
+        <div id="ajustement-area" data-vue="ajustement" hidden></div>
+        <div id="modeles-area" data-vue="modeles" hidden></div>
+      </div>
+    </section>
+    <link rel="stylesheet" href="./styles/biblio.css" />
+
+    <section class="panel-player" aria-label="Lecteur">
+      <div class="panel-header">
+        <span>Lecteur</span>
+        <div style="flex:1"></div>
+        <button class="btn btn-ghost btn-clavier" id="btn-raccourcis-clavier" type="button" title="Raccourcis clavier" aria-label="Raccourcis clavier">⌨</button>
+      </div>
+      <div class="panel-body" id="player-area"></div>
+      <div class="player-barre-bas">
+        <div id="zone-ratio"></div>
+        <div style="flex:1"></div>
+        <div class="vu-meter" id="vu-meter" title="Niveau audio">
+          <div class="vu-barre"><span class="vu-fill" id="vu-fill-l"></span></div>
+          <div class="vu-barre"><span class="vu-fill" id="vu-fill-r"></span></div>
+        </div>
+        <button class="btn btn-ghost btn-plein-ecran" id="btn-plein-ecran" title="Plein écran" aria-label="Plein écran">⛶</button>
+      </div>
+    </section>
+
+    <aside class="panel-inspector" aria-label="Réglages">
+      <div class="panel-header"><span>Réglages</span></div>
+      <div class="panel-body" id="inspector-area"></div>
+    </aside>
+
+    <div class="sep sep-col sep-c1" data-sep="col-media" title="Glisse pour redimensionner"></div>
+    <div class="sep sep-col sep-c2" data-sep="col-inspector" title="Glisse pour redimensionner"></div>
+    <div class="sep sep-row" data-sep="row-timeline" title="Glisse pour redimensionner"></div>
+
+    <section class="panel-timeline" aria-label="Timeline">
+      <div class="panel-header tl-header">
+        <div class="seq-onglets" id="seq-onglets"></div>
+        <div class="barre-outils" id="barre-outils"></div>
+        <span class="chrono" id="chrono">00:00:00 / 00:00:00</span>
+      </div>
+      <div class="panel-body" id="timeline-area"></div>
+    </section>
+  </div>
+
+  <script type="module" src="./js/main.js"></script>
+</body>
+</html>

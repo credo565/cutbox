@@ -1,0 +1,179 @@
+/* Disposition 4 zones à la CapCut :
+   médias (haut-gauche) | lecteur (centre) | réglages (droite)
+   timeline (bas, pleine largeur) */
+
+* { box-sizing: border-box; }
+
+html, body {
+  margin: 0;
+  padding: 0;
+  height: 100%;
+  overflow: hidden;
+  font-family: var(--font-ui);
+  font-size: 13px;
+  color: var(--text);
+  background: var(--bg);
+}
+
+#app {
+  display: grid;
+  grid-template-rows: 32px var(--row-haut, 1fr) 4px var(--row-timeline, 320px);
+  grid-template-columns: var(--col-media, 22%) 4px 1fr 4px var(--col-inspector, 24%);
+  grid-template-areas:
+    "titlebar titlebar titlebar titlebar titlebar"
+    "media    sep-c1   player   sep-c2   inspector"
+    "sep-r    sep-r    sep-r    sep-r    sep-r"
+    "timeline timeline timeline timeline timeline";
+  height: 100vh;
+  background: var(--bg);
+}
+
+.sep { background: var(--border); position: relative; z-index: 2; }
+.sep:hover { background: var(--accent); opacity: 0.6; }
+.sep-col { grid-row: media; cursor: col-resize; }
+.sep-c1 { grid-column: 2; }
+.sep-c2 { grid-column: 4; }
+.sep-row { grid-area: sep-r; cursor: row-resize; }
+
+.titlebar {
+  grid-area: titlebar;
+  background: var(--panel);
+  display: flex;
+  align-items: center;
+  padding: 0 var(--s-3);
+  gap: var(--s-3);
+  -webkit-app-region: drag;
+  user-select: none;
+}
+
+.titlebar .brand {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  font-weight: 600;
+}
+
+.titlebar .brand img {
+  height: 18px;
+  width: auto;
+}
+
+.titlebar .menu {
+  display: flex;
+  gap: var(--s-1);
+  -webkit-app-region: no-drag;
+}
+
+.titlebar .menu button {
+  background: transparent;
+  border: none;
+  color: var(--text-muted);
+  padding: 4px 8px;
+  border-radius: 4px;
+  cursor: pointer;
+  font: inherit;
+}
+
+.titlebar .menu button:hover {
+  background: var(--raised);
+  color: var(--text);
+}
+
+.panel-media     { grid-area: media; }
+.panel-player    { grid-area: player; }
+.panel-inspector { grid-area: inspector; }
+.panel-timeline  { grid-area: timeline; overflow: hidden; }
+
+.panel-media,
+.panel-player,
+.panel-inspector,
+.panel-timeline {
+  background: var(--panel);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.panel-header {
+  padding: var(--s-2) var(--s-3);
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--text-muted);
+  border-bottom: 1px solid var(--border);
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  flex-shrink: 0;
+}
+
+.panel-body {
+  flex: 1;
+  overflow: auto;
+  padding: var(--s-3);
+}
+
+/* Boutons */
+.btn {
+  font: 500 13px var(--font-ui);
+  padding: 6px 12px;
+  border-radius: var(--r-btn);
+  border: 1px solid transparent;
+  cursor: pointer;
+  transition: background var(--dur), border-color var(--dur);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.btn-primary {
+  background: var(--accent);
+  color: var(--accent-text);
+  font-weight: 600;
+}
+
+.btn-primary:hover { filter: brightness(1.08); }
+
+.btn-secondary {
+  background: var(--btn-secondary-bg);
+  border: 1.5px solid var(--btn-secondary-border);
+  color: var(--btn-secondary-text);
+  font-weight: 600;
+}
+
+.btn-ghost {
+  background: transparent;
+  color: var(--text-muted);
+}
+
+.btn-ghost:hover {
+  background: var(--raised);
+  color: var(--text);
+}
+
+.btn:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* Écran d'accueil (logo vertical, à la CapCut) */
+.welcome {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  height: 100%;
+  gap: var(--s-4);
+  color: var(--text-muted);
+  text-align: center;
+}
+
+.welcome img {
+  width: 120px;
+  height: auto;
+  opacity: 0.9;
+}
+
+.welcome .tagline {
+  font-size: 12px;
+  letter-spacing: 0.3px;
+}

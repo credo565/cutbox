@@ -92,7 +92,7 @@ export function monterCuti() {
       <label><input type="checkbox" data-pow="cuti_action"/> Action</label>
     </div>
     <div class="cuti-hist" id="cuti-hist">
-      <div class="cuti-vide">Bonjour Crédo 👋<br/>Je peux lire ton projet, proposer des coupes, poser des sous-titres, appliquer des filtres… Dis-moi ce que tu veux.<br/><br/><em>Exemples :</em><br/>• "Résume mon projet"<br/>• "Propose un plan de coupe pour ma voix off"<br/>• "Ajoute un sous-titre « Bienvenue » à 2 s pendant 2 s"<br/>• "Change le ratio en 9:16"<br/>• "Détecte les scènes du clip sélectionné"</div>
+      <div class="cuti-vide" id="cuti-accueil">Chargement…</div>
     </div>
     <div class="cuti-saisie">
       <textarea id="cuti-input" placeholder="Parle à Cuti… (Ctrl+Entrée pour envoyer)" rows="2"></textarea>
@@ -106,6 +106,9 @@ export function monterCuti() {
     </div>
   `;
   document.body.appendChild(panneau);
+
+  // Message d'accueil adapté à la config : clé Groq ? Cuti locale prête ?
+  rafraichirAccueilCuti(panneau);
 
   // Init toggles pouvoirs
   panneau.querySelectorAll('input[data-pow]').forEach((inp) => {
@@ -203,8 +206,42 @@ function basculer() {
   if (ouvert) setTimeout(() => document.getElementById('cuti-input')?.focus(), 350);
 }
 
+async function rafraichirAccueilCuti(panneau) {
+  const el = panneau.querySelector('#cuti-accueil');
+  if (!el) return;
+  const cle = getReglage('groq_cle', '');
+  let localPret = false;
+  try {
+    const cl = await import('./cuti-local.js');
+    const st = await cl.statut();
+    localPret = !!st.serveur_actif;
+  } catch {}
+
+  if (cle || localPret) {
+    const via = localPret && getReglage('cuti_prefere_local', false)
+      ? 'Cuti locale (hors ligne, avec vision)'
+      : cle ? 'Groq (en ligne, rapide)' : 'Cuti locale';
+    el.innerHTML = `Bonjour 👋<br/><span style="color:#14C38E">Prête via ${via}.</span><br/><br/>Je lis ton projet en direct. Dis-moi ce que tu veux :<br/>• "Résume mon projet"<br/>• "Propose un plan de coupe pour ma voix off"<br/>• "Ajoute un sous-titre « Bienvenue » à 2 s"<br/>• "Change le ratio en 9:16"<br/>• "Détecte les scènes du clip sélectionné"<br/><br/>Bouton <strong>📸 Montre-lui</strong> ci-dessous : capture la frame actuelle, je la vois (si Cuti locale vision).`;
+  } else {
+    el.innerHTML = `
+      Bonjour 👋<br/><br/>
+      <span style="color:#F5A524">Je ne suis pas encore activée.</span> Pour que je marche, il te faut <strong>l'un des deux</strong> :<br/><br/>
+      <strong>1. Clé Groq</strong> (en ligne, rapide, gratuit)<br/>
+      → Va sur <a href="https://console.groq.com" target="_blank" style="color:#14C38E">console.groq.com</a> → Create API Key.<br/>
+      → Colle-la dans <strong>Aide → 4 (Réglages) → Clé Groq</strong>.<br/><br/>
+      <strong>2. Cuti locale</strong> (hors ligne, voit les images)<br/>
+      → Dépose <code>llama-server.exe</code> dans <code>bin/</code> à côté de Cutbox.exe.<br/>
+      → Relance Cutbox → une boîte te propose le téléchargement du modèle (une fois, ~2,5 Go).<br/><br/>
+      <button class="btn btn-primary" onclick="(async()=>{const r=await import('./reglages.js');r.ouvrirReglages();})()">Ouvrir les Réglages maintenant</button>
+    `;
+  }
+}
+
 export function ouvrirCuti() {
   if (!ouvert) basculer();
+  // Rafraîchir l'accueil à chaque ouverture (la clé peut avoir été ajoutée depuis)
+  const panneau = document.getElementById('cuti');
+  if (panneau) rafraichirAccueilCuti(panneau);
 }
 export function fermerCuti() {
   if (ouvert) basculer();

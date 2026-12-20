@@ -2,9 +2,9 @@
 // en local (dans le cache Cutbox) et les ajoute aux Médias du projet.
 
 import { getAccessToken, estConnecte, connecterAvecGoogle } from './compte-google.js';
-import { ajouterMedia } from './projet.js';
+import { importerDepuisChemins } from './medias.js';
 import { invoke } from '@tauri-apps/api/core';
-import { writeFile, readFile } from '@tauri-apps/plugin-fs';
+import { writeFile } from '@tauri-apps/plugin-fs';
 
 const TYPES = [
   "video/mp4", "video/quicktime", "video/webm", "video/x-matroska",
@@ -97,7 +97,9 @@ export async function ouvrirPickerDrive() {
           c.querySelector('div:last-child').textContent = '⏳ Téléchargement…';
           try {
             const chemin = await telechargerFichier(f);
-            ajouterMedia({ nom: f.name, chemin, mime: f.mimeType, duree_ms: 0 });
+            // importerDepuisChemins calcule la durée, la vignette, le type, le src — tout ce qu'il faut.
+            const ajoutes = await importerDepuisChemins([chemin]);
+            if (!ajoutes?.length) throw new Error('Format non reconnu par Cutbox');
             c.querySelector('div:last-child').textContent = '✓ Importé';
             setTimeout(() => (c.style.opacity = '1'), 600);
           } catch (e) {

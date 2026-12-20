@@ -1,71 +1,119 @@
-// Visite guidée au 1er lancement (et rejouable depuis Aide → Visite guidée).
-// Pointe chaque zone avec un spot lumineux + une bulle d'explication.
+// Visite guidée au 1er lancement, rejouable depuis Aide → 1.
+// Scénario : 1) tour de l'Accueil, 2) crée un projet, 3) tour de l'éditeur,
+// 4) démo guidée (tu importes → sous-titres auto → export).
 
 const CLE = 'cutbox-visite-faite';
 
+// Appelé AVANT d'afficher l'étape — peut créer un projet, changer d'onglet,
+// retourner à l'accueil, ouvrir Cuti, etc.
+async function allerAccueil() {
+  const m = await import('./accueil.js');
+  m.afficherAccueil?.();
+  await new Promise((r) => setTimeout(r, 300));
+}
+async function creerProjetSiBesoin() {
+  const acc = document.getElementById('accueil');
+  if (acc && !acc.hidden) {
+    const bt = document.getElementById('accueil-creer-projet');
+    if (bt) bt.click();
+    else {
+      const m = await import('./accueil.js');
+      m.masquerAccueil?.();
+    }
+    await new Promise((r) => setTimeout(r, 500));
+  }
+}
+function cliquerOnglet(nom) {
+  const bt = document.querySelector(`#onglets-medias [data-onglet="${nom}"], #onglets-medias [data-vue="${nom}"]`);
+  if (bt) bt.click();
+}
+async function ouvrirCutiPanel() {
+  const m = await import('./cuti-ui.js');
+  m.ouvrirCuti?.();
+}
+function cliquerAccueilSection(nom) {
+  const bt = document.querySelector(`#accueil-nav [data-section="${nom}"], .accueil-nav [data-section="${nom}"], [data-accueil-section="${nom}"]`);
+  if (bt) bt.click();
+}
+
 const ETAPES = [
+  // === A. Accueil ===
   {
     cible: null,
     titre: '👋 Bienvenue sur Cutbox',
-    texte: 'Petite visite de 90 secondes. Je vais te montrer chaque zone de l\'interface, l\'une après l\'autre. Suivant pour commencer.',
+    texte: 'Petite visite guidée. Je vais te montrer en 3 temps : d\'abord cette page d\'Accueil, puis l\'éditeur de montage, et on finira par un petit exercice pratique. Suivant pour commencer.',
     position: 'centre',
-    avant: async () => {
-      // Si on est sur l'accueil, créer un projet vide pour que l'éditeur soit visible
-      const acc = document.getElementById('accueil');
-      if (acc && !acc.hidden) {
-        const bt = document.getElementById('accueil-creer-projet');
-        if (bt) bt.click();
-        else {
-          const m = await import('./accueil.js');
-          m.masquerAccueil?.();
-        }
-        await new Promise((r) => setTimeout(r, 500));
-      }
-    },
+    avant: allerAccueil,
+  },
+  {
+    cible: '#accueil-creer-projet',
+    titre: '➕ Créer un projet',
+    texte: "C'est ici que tout commence. Un clic et tu te retrouves dans l'éditeur. Chaque projet est un .cutbox.json dans le dossier projets/ à côté de Cutbox.exe.",
+    position: 'droite',
+  },
+  {
+    cible: '#accueil-grille, .accueil-grille',
+    titre: '📂 Tes projets récents',
+    texte: "Tes derniers projets apparaissent ici, avec une vignette, la date, la durée. Un clic rouvre là où tu t'étais arrêté. Clic droit pour renommer ou supprimer.",
+    position: 'bas',
+  },
+  {
+    cible: '.accueil-nav, #accueil-nav',
+    titre: '🧭 Les sections de l\'Accueil',
+    texte: "4 sections : **Projets** (ici), **Autres outils** (relecture client, Drive, TikTok, série de pubs, détection de scènes…), **Créer avec l'IA** (livraison IA, Cuti), **Mes services** (tes abonnements Envato, Pexels, etc.).",
+    position: 'droite',
+  },
+  {
+    cible: '#btn-cuti',
+    titre: '🪄 Cuti, ton assistante (en haut à droite)',
+    texte: "Déjà ouverte à droite. Elle lit ton projet en direct, répond aux questions, propose des actions. Tu peux lui demander : « Où se trouve X ? », « Comment je fais Y ? », « Fais Z ». On la verra en vrai dans un instant.",
+    position: 'bas',
+    avant: ouvrirCutiPanel,
+  },
+
+  // === B. On crée un projet et on passe dans l'éditeur ===
+  {
+    cible: null,
+    titre: '✨ On passe dans l\'éditeur',
+    texte: "Je te crée un projet vide pour te montrer où se trouvent les choses. Clique Suivant.",
+    position: 'centre',
+    avant: creerProjetSiBesoin,
   },
   {
     cible: '#menu-fichier',
-    titre: '📂 Menu Fichier (en haut à gauche)',
-    texte: "Nouveau projet, Ouvrir, Enregistrer sous. Tes projets vont dans le dossier `projets/` à côté de Cutbox.exe.",
+    titre: '📂 Menu Fichier',
+    texte: "Nouveau, Ouvrir, Enregistrer sous. Ton travail est enregistré automatiquement en continu, mais tu peux aussi enregistrer une version manuelle avec Ctrl+S.",
     position: 'bas',
   },
   {
     cible: '#onglets-medias, .panel-media .onglets',
-    titre: '🗂 Onglets du panneau Médias',
-    texte: "Tout ce que tu peux ajouter est rangé ici : Médias (tes rushs), Audio, Bibliothèque en ligne, Textes, Effets, Filtres, Transitions, Favoris… Clique pour changer de vue.",
+    titre: '🗂 Onglets de ressources',
+    texte: "Tes rushs (Médias), Audio, Bibliothèque en ligne (Freesound, Pexels, Pixabay…), Textes, Effets, Filtres, Transitions, Favoris de réglages. Clique pour changer.",
     position: 'bas',
   },
   {
     cible: '#media-list, [data-vue="medias"]',
     titre: '📁 Zone Médias',
-    texte: "Glisse ici tes rushs vidéo, audio, images depuis l'explorateur Windows. Ou clique « + Importer ».",
+    texte: "Tes rushs atterrissent ici. Glisse depuis l'explorateur Windows, ou clique « + Importer ». Un clic sur un rush = lecture dans le lecteur. Glisse-le sur la timeline pour l'utiliser.",
     position: 'droite',
     avant: () => cliquerOnglet('medias'),
-  },
-  {
-    cible: '#biblio-area, [data-vue="biblio"]',
-    titre: '🎵 Bibliothèque en ligne',
-    texte: "Recherche directement dans Freesound, Pexels, Pixabay, Jamendo… Un clic télécharge le fichier dans ton projet, libre de droits.",
-    position: 'droite',
-    avant: () => cliquerOnglet('biblio'),
   },
   {
     cible: '#player-area, .panel-player',
     titre: '▶ Lecteur (au centre)',
-    texte: "Aperçu de ton montage. Barre d'espace = play/pause. J/K/L = navigation. ⛶ en bas à droite = plein écran. Molette = zoom.",
+    texte: "Aperçu. Espace = play/pause. J/K/L = navigation. Molette = zoom. ⛶ en bas à droite = plein écran.",
     position: 'bas',
-    avant: () => cliquerOnglet('medias'),
   },
   {
     cible: '#inspector-area, .panel-inspector',
     titre: '⚙ Panneau de réglages (à droite)',
-    texte: "Quand tu sélectionnes un clip sur la timeline, tous ses réglages apparaissent ici : vitesse, courbes, images clés, filtres, volume, recadrage, suivi de visage auto…",
+    texte: "Quand tu sélectionnes un clip sur la timeline, tous ses réglages apparaissent ici : vitesse, courbes, images clés, filtres, volume, recadrage, suivi de visage auto, couper les silences…",
     position: 'gauche',
   },
   {
     cible: '#barre-outils',
     titre: '🛠 Barre d\'outils de la timeline',
-    texte: "Lame, diviser, ripple, aimant, marquer, retourner, image figée… Elle est personnalisable : clic droit pour choisir ce que tu veux garder sous la main.",
+    texte: "Lame, diviser, ripple, aimant, marquer, retourner, image figée. Personnalisable : clic droit pour choisir ce que tu veux garder sous la main.",
     position: 'bas',
   },
   {
@@ -75,42 +123,47 @@ const ETAPES = [
     position: 'haut',
   },
   {
-    cible: '#cuti.ouvert, #btn-cuti',
-    titre: '🪄 Cuti, ton assistante',
-    texte: "Elle est ouverte à droite. Elle voit ton projet en direct. Demande-lui : « où se trouve la piste audio ? », « comment je coupe un silence ? », « ajoute un sous-titre à 2 s ».",
-    position: 'gauche',
-    avant: async () => {
-      const m = await import('./cuti-ui.js');
-      m.ouvrirCuti?.();
-    },
-  },
-  {
     cible: '#btn-export',
     titre: '📤 Exporter (en haut à droite)',
-    texte: "MP4 au ratio de ton projet. Dans Accueil → Autres outils, tu as aussi « Exporter pour relecture client » : génère une page HTML où ton client note aux instants précis.",
+    texte: "MP4 au ratio du projet. Dans Accueil → Autres outils, tu as aussi « Exporter pour relecture client » : MP4 basse-def + page HTML autonome où ton client note aux instants précis.",
     position: 'bas',
   },
   {
     cible: '#menu-aide',
     titre: '❓ Aide',
-    texte: "Rejouer cette visite, voir les raccourcis clavier, gérer Mes services (Envato…), ouvrir Réglages (clés API).",
+    texte: "Rejouer cette visite, raccourcis clavier, Mes services, Réglages (clés API).",
+    position: 'bas',
+  },
+
+  // === C. Démo pratique guidée ===
+  {
+    cible: '#btn-import, #media-list',
+    titre: '🎯 Essaie maintenant — étape 1/3',
+    texte: "À toi. Clique **+ Importer** en bas à gauche OU glisse une vidéo dans la zone Médias depuis l'explorateur Windows. Un rush court de ta pub fonctionne bien. Reviens ensuite ici et clique Suivant.",
+    position: 'droite',
+  },
+  {
+    cible: '#inspector-area',
+    titre: '🎯 Essaie maintenant — étape 2/3',
+    texte: "Clique sur ton rush dans la timeline en bas pour le sélectionner. Les réglages apparaissent à droite. Pour extraire les sous-titres automatiquement : trouve le bloc « Sous-titres » et clique « Transcrire ». Whisper (local ou Groq) va faire le travail.",
+    position: 'gauche',
+  },
+  {
+    cible: '#btn-export',
+    titre: '🎯 Essaie maintenant — étape 3/3',
+    texte: "Clique **Exporter** en haut à droite. Choisis où enregistrer ton MP4. FFmpeg assemble tout : vidéo, audio, sous-titres incrustés si tu en as. Tu peux fermer la visite maintenant.",
     position: 'bas',
   },
   {
     cible: null,
-    titre: '🎯 Par où commencer',
-    texte: "1) Aide → 4 → colle ta clé Groq (gratuite sur console.groq.com) pour Cuti.\n2) Pour que Cuti marche hors ligne avec vision : dépose llama-server.exe dans le dossier bin/ à côté de Cutbox.exe.\n3) Fichier → Nouveau, et glisse tes rushs dans Médias.\n\nBon montage.",
+    titre: '🎓 Prêt. Quelques derniers conseils',
+    texte: "• Pour Cuti : Aide → 4 → colle ta clé Groq (gratuite sur console.groq.com).\n• Pour que Cuti marche hors ligne avec vision : dépose llama-server.exe dans bin/ à côté de Cutbox.exe.\n• Pour rejouer cette visite : Aide → 1.\n\nBon montage.",
     position: 'centre',
   },
 ];
 
 let etapeActuelle = 0;
 let overlay, bulle;
-
-function cliquerOnglet(nom) {
-  const bt = document.querySelector(`#onglets-medias [data-onglet="${nom}"], #onglets-medias [data-vue="${nom}"]`);
-  if (bt) bt.click();
-}
 
 function trouverCible(sel) {
   if (!sel) return null;
@@ -137,7 +190,6 @@ function positionnerBulle(cible, position) {
     else if (position === 'gauche') { x = r.left - bb.width - marge; y = r.top; }
     else if (position === 'bas') { x = r.left; y = r.bottom + marge; }
     else if (position === 'haut') { x = r.left; y = r.top - bb.height - marge; }
-    // Garde dans l'écran
     x = Math.max(12, Math.min(vw - bb.width - 12, x));
     y = Math.max(12, Math.min(vh - bb.height - 12, y));
   }
@@ -171,12 +223,16 @@ async function montrerEtape(i) {
   etapeActuelle = i;
   const et = ETAPES[i];
   if (et.avant) { try { await et.avant(); } catch {} }
-  // Laisser le DOM se mettre à jour
-  await new Promise((r) => setTimeout(r, 160));
+  await new Promise((r) => setTimeout(r, 180));
+  // Le markup simple est transformé en HTML : **gras**
+  const texteHtml = et.texte
+    .replace(/</g, '&lt;')
+    .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
+    .replace(/\n/g, '<br>');
   const cible = trouverCible(et.cible);
   dessinerSpot(cible);
   bulle.querySelector('.vg-titre').textContent = et.titre;
-  bulle.querySelector('.vg-texte').textContent = et.texte;
+  bulle.querySelector('.vg-texte').innerHTML = texteHtml;
   bulle.querySelector('.vg-progres').textContent = `${i + 1} / ${ETAPES.length}`;
   bulle.querySelector('.vg-prec').disabled = i === 0;
   const suiv = bulle.querySelector('.vg-suiv');
@@ -198,7 +254,7 @@ export function demarrerVisite() {
   bulle.style.cssText = 'position:fixed;z-index:99999;max-width:360px;background:#11161d;border:2px solid #14C38E;border-radius:12px;padding:16px;color:#e6edf3;font:14px/1.5 system-ui,sans-serif;box-shadow:0 20px 60px rgba(0,0,0,.6)';
   bulle.innerHTML = `
     <div class="vg-titre" style="font-size:16px;font-weight:700;color:#14C38E;margin-bottom:8px"></div>
-    <div class="vg-texte" style="white-space:pre-line;margin-bottom:14px"></div>
+    <div class="vg-texte" style="margin-bottom:14px"></div>
     <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
       <span class="vg-progres" style="font-size:12px;color:#94a3b8"></span>
       <div style="display:flex;gap:6px">

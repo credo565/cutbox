@@ -84,55 +84,63 @@ const ETAPES = [
     titre: '📂 Menu Fichier',
     texte: "Nouveau, Ouvrir, Enregistrer sous. Ton travail est enregistré automatiquement en continu, mais tu peux aussi enregistrer une version manuelle avec Ctrl+S.",
     position: 'bas',
+    avant: creerProjetSiBesoin,
   },
   {
     cible: '#onglets-medias, .panel-media .onglets',
     titre: '🗂 Onglets de ressources',
     texte: "Tes rushs (Médias), Audio, Bibliothèque en ligne (Freesound, Pexels, Pixabay…), Textes, Effets, Filtres, Transitions, Favoris de réglages. Clique pour changer.",
     position: 'bas',
+    avant: creerProjetSiBesoin,
   },
   {
     cible: '#media-list, [data-vue="medias"]',
     titre: '📁 Zone Médias',
     texte: "Tes rushs atterrissent ici. Glisse depuis l'explorateur Windows, ou clique « + Importer ». Un clic sur un rush = lecture dans le lecteur. Glisse-le sur la timeline pour l'utiliser.",
     position: 'droite',
-    avant: () => cliquerOnglet('medias'),
+    avant: async () => { await creerProjetSiBesoin(); cliquerOnglet('medias'); },
   },
   {
     cible: '#player-area, .panel-player',
     titre: '▶ Lecteur (au centre)',
     texte: "Aperçu. Espace = play/pause. J/K/L = navigation. Molette = zoom. ⛶ en bas à droite = plein écran.",
     position: 'bas',
+    avant: creerProjetSiBesoin,
   },
   {
     cible: '#inspector-area, .panel-inspector',
     titre: '⚙ Panneau de réglages (à droite)',
     texte: "Quand tu sélectionnes un clip sur la timeline, tous ses réglages apparaissent ici : vitesse, courbes, images clés, filtres, volume, recadrage, suivi de visage auto, couper les silences…",
     position: 'gauche',
+    avant: creerProjetSiBesoin,
   },
   {
     cible: '#barre-outils',
     titre: '🛠 Barre d\'outils de la timeline',
     texte: "Lame, diviser, ripple, aimant, marquer, retourner, image figée. Personnalisable : clic droit pour choisir ce que tu veux garder sous la main.",
     position: 'bas',
+    avant: creerProjetSiBesoin,
   },
   {
     cible: '#timeline-area',
     titre: '🎞 Timeline (en bas)',
     texte: "Même fonctionnement que CapCut. B = lame, Ctrl+B = diviser à la tête, Suppr = ripple delete, N = aimant, J = marquer. Molette = zoom.",
     position: 'haut',
+    avant: creerProjetSiBesoin,
   },
   {
     cible: '#btn-export',
     titre: '📤 Exporter (en haut à droite)',
     texte: "MP4 au ratio du projet. Dans Accueil → Autres outils, tu as aussi « Exporter pour relecture client » : MP4 basse-def + page HTML autonome où ton client note aux instants précis.",
     position: 'bas',
+    avant: creerProjetSiBesoin,
   },
   {
     cible: '#menu-aide',
     titre: '❓ Aide',
     texte: "Rejouer cette visite, raccourcis clavier, Mes services, Réglages (clés API).",
     position: 'bas',
+    avant: creerProjetSiBesoin,
   },
 
   // === C. Démo pratique guidée ===
@@ -141,18 +149,21 @@ const ETAPES = [
     titre: '🎯 Essaie maintenant — étape 1/3',
     texte: "À toi. Clique **+ Importer** en bas à gauche OU glisse une vidéo dans la zone Médias depuis l'explorateur Windows. Un rush court de ta pub fonctionne bien. Reviens ensuite ici et clique Suivant.",
     position: 'droite',
+    avant: creerProjetSiBesoin,
   },
   {
     cible: '#inspector-area',
     titre: '🎯 Essaie maintenant — étape 2/3',
     texte: "Clique sur ton rush dans la timeline en bas pour le sélectionner. Les réglages apparaissent à droite. Pour extraire les sous-titres automatiquement : trouve le bloc « Sous-titres » et clique « Transcrire ». Whisper (local ou Groq) va faire le travail.",
     position: 'gauche',
+    avant: creerProjetSiBesoin,
   },
   {
     cible: '#btn-export',
     titre: '🎯 Essaie maintenant — étape 3/3',
     texte: "Clique **Exporter** en haut à droite. Choisis où enregistrer ton MP4. FFmpeg assemble tout : vidéo, audio, sous-titres incrustés si tu en as. Tu peux fermer la visite maintenant.",
     position: 'bas',
+    avant: creerProjetSiBesoin,
   },
   {
     cible: null,
@@ -169,7 +180,12 @@ function trouverCible(sel) {
   if (!sel) return null;
   for (const s of sel.split(',').map((x) => x.trim())) {
     const el = document.querySelector(s);
-    if (el && el.offsetParent !== null) return el;
+    if (!el) continue;
+    // offsetParent ne suffit pas (un élément masqué par display:none peut avoir des coords résiduelles)
+    const r = el.getBoundingClientRect();
+    if (r.width < 4 || r.height < 4) continue;
+    if (el.offsetParent === null) continue;
+    return el;
   }
   return null;
 }
@@ -246,7 +262,9 @@ export function demarrerVisite() {
   overlay = document.createElement('div');
   overlay.id = 'visite-guidee';
   overlay.style.cssText = 'position:fixed;inset:0;z-index:99998;pointer-events:none';
-  overlay.innerHTML = '<svg width="100%" height="100%" style="position:absolute;inset:0;pointer-events:auto"></svg>';
+  // SVG en pointer-events:none pour laisser les clics passer vers l'interface
+  // (seule la bulle a pointer-events:auto via son z-index + position normale)
+  overlay.innerHTML = '<svg width="100%" height="100%" style="position:absolute;inset:0;pointer-events:none"></svg>';
   document.body.appendChild(overlay);
 
   bulle = document.createElement('div');

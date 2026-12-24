@@ -172,11 +172,8 @@ monterAccueil();
 import('./cuti-memoire.js').then((m) => m.initCutiMemoire());
 import('./cuti-ui.js').then((m) => {
   m.monterCuti();
-  // Ouvre Cuti par défaut : tester peut demander à Cuti "où se trouve X"
-  // dès l'ouverture de l'app. L'utilisateur peut la fermer d'un clic.
-  if (localStorage.getItem('cuti-ouverte-defaut') !== '0') {
-    setTimeout(() => m.ouvrirCuti?.(), 300);
-  }
+  // Cuti reste fermée par défaut : clic sur 🪄 pour l'ouvrir.
+  // (L'ouverture auto causait trop de confusion au 1er lancement.)
 });
 
 // Splash helpers
@@ -228,13 +225,8 @@ function fermerSplash() {
   fermerSplash();
   console.log('[Cutbox] prêt');
 
-  // Visite guidée au tout premier lancement (≥ 1s après splash pour que tout soit monté)
-  setTimeout(async () => {
-    try {
-      const vg = await import('./visite-guidee.js');
-      if (!vg.visiteFaite()) vg.demarrerVisite();
-    } catch {}
-  }, 1200);
+  // Visite guidée désactivée au démarrage auto : trop de blocages constatés.
+  // Pour la lancer : menu Aide → 1 (ou Ctrl+H).
 })();
 
 async function proposerPreparationCutiLocale() {

@@ -103,14 +103,20 @@ export function supprimerHistorique() {
   localStorage.removeItem(CLE);
 }
 
-// Propose de restaurer la dernière version si plus récente que l'ouverture.
+// Propose de restaurer la dernière version SEULEMENT si elle contient du travail
+// (au moins un clip ou un média). Sinon, pas la peine d'embêter l'utilisateur.
 export function proposerRestauration() {
   const h = lireHistorique();
   if (!h.length) return;
   const v = h[0];
   const age = Date.now() - new Date(v.date).getTime();
   if (age > 7 * 24 * 3600 * 1000) return; // > 7 jours : ignore
-  if (confirm(`Cutbox a trouvé une sauvegarde automatique de ${new Date(v.date).toLocaleString()} ("${v.nom}"). La restaurer ?`)) {
+  // Vérifie que la sauvegarde a du contenu
+  const p = v.projet || {};
+  const nbClips = (p.pistes || []).reduce((n, pi) => n + (pi.clips?.length || 0), 0);
+  const nbMedias = (p.medias || []).length;
+  if (nbClips === 0 && nbMedias === 0) return; // projet vide : inutile de proposer
+  if (confirm(`Cutbox a trouvé une sauvegarde automatique de ${new Date(v.date).toLocaleString()} ("${v.nom}") avec ${nbMedias} média(s) et ${nbClips} clip(s). La restaurer ?`)) {
     restaurer(0);
   }
 }

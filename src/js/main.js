@@ -67,6 +67,12 @@ document.querySelectorAll('#onglets-medias .onglet').forEach((bt) => {
     });
   });
 });
+// Overflow : si la barre d'onglets est trop étroite, les onglets qui dépassent
+// vont dans un menu « › » plutôt que de sortir du panneau.
+import('./onglets-overflow.js').then((m) => {
+  const nav = document.getElementById('onglets-medias');
+  if (nav) m.ajouterOverflow(nav);
+});
 monterLecteur(document.getElementById('player-area'));
 monterTimeline(document.getElementById('timeline-area'));
 monterInspecteur(document.getElementById('inspector-area'));
@@ -89,18 +95,101 @@ document.getElementById('btn-lame')?.addEventListener('click', diviserAuPlayhead
 document.getElementById('btn-undo')?.addEventListener('click', annuler);
 document.getElementById('btn-redo')?.addEventListener('click', retablir);
 
-document.getElementById('menu-fichier').addEventListener('click', async () => {
-  const choix = prompt('Fichier :\n1 = Nouveau\n2 = Ouvrir…\n3 = Enregistrer sous…');
-  if (choix === '2') await ouvrir();
-  else if (choix === '3') await enregistrer();
+// Menus déroulants HTML (remplacent les prompt() natifs hideux)
+function menuDeroulant(bouton, items) {
+  // Ferme tout menu déjà ouvert
+  document.querySelectorAll('.menu-deroulant').forEach((m) => m.remove());
+  const r = bouton.getBoundingClientRect();
+  const m = document.createElement('div');
+  m.className = 'menu-deroulant';
+  m.style.cssText = `position:fixed;top:${r.bottom + 2}px;left:${r.left}px;z-index:10000;background:var(--panel);border:1px solid var(--border);border-radius:8px;padding:4px;min-width:200px;box-shadow:0 10px 40px rgba(0,0,0,0.5)`;
+  for (const it of items) {
+    if (it === '---') {
+      const s = document.createElement('div');
+      s.style.cssText = 'height:1px;background:var(--border);margin:4px 0';
+      m.appendChild(s);
+      continue;
+    }
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.textContent = it.label;
+    b.style.cssText = 'display:flex;align-items:center;justify-content:space-between;width:100%;background:transparent;border:0;color:var(--text);padding:8px 12px;text-align:left;cursor:pointer;border-radius:4px;font:inherit';
+    if (it.raccourci) {
+      const r = document.createElement('span');
+      r.textContent = it.raccourci;
+      r.style.cssText = 'color:var(--text-muted);font-size:11px;margin-left:24px';
+      b.appendChild(r);
+    }
+    b.addEventListener('mouseenter', () => { b.style.background = 'var(--raised)'; });
+    b.addEventListener('mouseleave', () => { b.style.background = 'transparent'; });
+    b.addEventListener('click', (e) => {
+      e.stopPropagation();
+      m.remove();
+      try { it.action(); } catch (err) { console.error(err); }
+    });
+    m.appendChild(b);
+  }
+  document.body.appendChild(m);
+  setTimeout(() => document.addEventListener('click', function fermer() {
+    m.remove();
+    document.removeEventListener('click', fermer);
+  }, { once: true }), 0);
+}
+
+document.getElementById('menu-fichier').addEventListener('click', (e) => {
+  e.stopPropagation();
+  menuDeroulant(e.currentTarget, [
+    { label: 'Nouveau projet', raccourci: 'Ctrl+N', action: async () => {
+      const a = await import('./accueil.js'); a.afficherAccueil();
+    } },
+    { label: 'Ouvrir…', raccourci: 'Ctrl+O', action: () => ouvrir() },
+    { label: 'Enregistrer sous…', raccourci: 'Ctrl+Shift+S', action: () => enregistrer() },
+    '---',
+    { label: 'Retour à l\'accueil', action: async () => {
+      const a = await import('./accueil.js'); a.afficherAccueil();
+    } },
+  ]);
 });
-document.getElementById('menu-edition').addEventListener('click', () => emit('ecran:raccourcis'));
-document.getElementById('menu-aide')?.addEventListener('click', async () => {
-  const choix = prompt('Aide :\n1 = Rejouer la visite guidée\n2 = Raccourcis clavier\n3 = Mes services\n4 = Réglages');
-  if (choix === '1') { const vg = await import('./visite-guidee.js'); vg.demarrerVisite(); }
-  else if (choix === '2') emit('ecran:raccourcis');
-  else if (choix === '3') { const m = await import('./mes-services.js'); m.ouvrirMesServices?.(); }
-  else if (choix === '4') { const r = await import('./reglages.js'); r.ouvrirReglages(); }
+document.getElementById('menu-edition').addEventListener('click', (e) => {
+  e.stopPropagation();
+  menuDeroulant(e.currentTarget, [
+    { label: 'Annuler', raccourci: 'Ctrl+Z', action: annuler },
+    { label: 'Rétablir', raccourci: 'Ctrl+Shift+Z', action: retablir },
+    '---',
+    { label: 'Raccourcis clavier…', action: () => emit('ecran:raccourcis') },
+  ]);
+});
+document.getElementById('menu-affichage')?.addEventListener('click', (e) => {
+  e.stopPropagation();
+  menuDeroulant(e.currentTarget, [
+    { label: document.documentElement.getAttribute('data-theme') === 'dark' ? 'Thème clair' : 'Thème sombre', action: () => btnTheme.click() },
+    { label: 'Plein écran lecteur', action: () => {
+      const p = document.querySelector('.panel-player');
+      if (!document.fullscreenElement) p?.requestFullscreen?.().catch(() => {});
+      else document.exitFullscreen?.();
+    } },
+  ]);
+});
+document.getElementById('menu-aide')?.addEventListener('click', (e) => {
+  e.stopPropagation();
+  menuDeroulant(e.currentTarget, [
+    { label: '🎓 Rejouer la visite guidée', action: async () => {
+      const vg = await import('./visite-guidee.js'); vg.demarrerVisite();
+    } },
+    { label: '⌨ Raccourcis clavier', action: () => emit('ecran:raccourcis') },
+    { label: '🧩 Mes services', action: async () => {
+      const m = await import('./mes-services.js'); m.ouvrirMesServices?.();
+    } },
+    { label: '⚙ Réglages', action: async () => {
+      const r = await import('./reglages.js'); r.ouvrirReglages();
+    } },
+  ]);
+});
+// Event global : n'importe quel composant peut demander à ouvrir les réglages
+import('./events.js').then(({ on }) => {
+  on('reglages:ouvrir', async () => {
+    const r = await import('./reglages.js'); r.ouvrirReglages();
+  });
 });
 document.getElementById('btn-raccourcis-clavier')?.addEventListener('click', () => emit('ecran:raccourcis'));
 document.getElementById('btn-plein-ecran')?.addEventListener('click', () => {

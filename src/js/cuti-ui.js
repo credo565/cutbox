@@ -232,8 +232,13 @@ async function rafraichirAccueilCuti(panneau) {
       <strong>2. Cuti locale</strong> (hors ligne, voit les images)<br/>
       → Dépose <code>llama-server.exe</code> dans <code>bin/</code> à côté de Cutbox.exe.<br/>
       → Relance Cutbox → une boîte te propose le téléchargement du modèle (une fois, ~2,5 Go).<br/><br/>
-      <button class="btn btn-primary" onclick="(async()=>{const r=await import('./reglages.js');r.ouvrirReglages();})()">Ouvrir les Réglages maintenant</button>
+      <button class="btn btn-primary" id="cuti-ouvrir-reglages">Ouvrir les Réglages maintenant</button>
     `;
+    // Branche le click (import inline ne marche pas en build release)
+    el.querySelector('#cuti-ouvrir-reglages')?.addEventListener('click', async () => {
+      const r = await import('./reglages.js');
+      r.ouvrirReglages();
+    });
   }
 }
 

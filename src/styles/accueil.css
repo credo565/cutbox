@@ -7,6 +7,8 @@
   background: var(--bg);
   color: var(--text);
 }
+/* L'attribut HTML `hidden` doit vraiment cacher le panneau Accueil */
+.accueil[hidden] { display: none !important; }
 body.mode-accueil #app { display: none; }
 
 .accueil-nav {

@@ -7,10 +7,28 @@ function charger() {
 }
 function sauver(d) { localStorage.setItem(CLE, JSON.stringify(d)); }
 
+function valeurRaisonnable(v, maxFrac = 0.4) {
+  // Rejette les valeurs farfelues (plus de 40% de la fenêtre pour une colonne latérale).
+  if (!v) return null;
+  const vw = window.innerWidth;
+  if (typeof v === 'string' && v.endsWith('px')) {
+    const px = parseFloat(v);
+    if (px > vw * maxFrac) return null;
+    return v;
+  }
+  if (typeof v === 'string' && v.endsWith('%')) {
+    const pct = parseFloat(v);
+    if (pct > maxFrac * 100) return null;
+    return v;
+  }
+  return v;
+}
 function appliquer(d) {
   const root = document.documentElement;
-  if (d['col-media']) root.style.setProperty('--col-media', d['col-media']);
-  if (d['col-inspector']) root.style.setProperty('--col-inspector', d['col-inspector']);
+  const cm = valeurRaisonnable(d['col-media']);
+  const ci = valeurRaisonnable(d['col-inspector']);
+  if (cm) root.style.setProperty('--col-media', cm);
+  if (ci) root.style.setProperty('--col-inspector', ci);
   if (d['row-timeline']) root.style.setProperty('--row-timeline', d['row-timeline']);
 }
 

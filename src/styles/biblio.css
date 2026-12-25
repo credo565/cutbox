@@ -1,21 +1,64 @@
+.onglets-wrap {
+  display: flex;
+  align-items: stretch;
+  min-width: 0;
+  border-bottom: 1px solid var(--border);
+}
 .onglets {
   display: flex;
-  gap: 2px;
+  gap: 4px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scroll-behavior: smooth;
+  scrollbar-width: none;      /* Firefox */
+  -ms-overflow-style: none;   /* IE/Edge legacy */
+  flex: 1 1 auto;
+  min-width: 0;
+  align-items: stretch;
 }
+.onglets::-webkit-scrollbar { display: none; }  /* Chrome/WebView2 */
+
 .onglets .onglet {
   background: transparent;
   color: var(--text-muted);
   border: none;
-  padding: 4px 10px;
-  font-size: 12px;
+  padding: 6px 10px;
+  font-size: 11px;
   cursor: pointer;
   border-bottom: 2px solid transparent;
+  white-space: nowrap;
+  flex: 0 0 auto;
+  display: flex;
+  flex-direction: column;     /* icône AU-DESSUS du texte, comme CapCut */
+  align-items: center;
+  gap: 3px;
+  min-width: 56px;
+  line-height: 1.1;
 }
+.onglets .onglet span { font-size: 16px; opacity: 0.85; }
 .onglets .onglet.actif {
-  color: var(--text);
+  color: var(--accent);
   border-bottom-color: var(--accent);
 }
-.onglets .onglet:hover { color: var(--text); }
+.onglets .onglet.actif span { opacity: 1; }
+.onglets .onglet:hover { color: var(--text); background: var(--raised); }
+
+.onglets-fleche {
+  background: var(--panel);
+  border: none;
+  color: var(--text-muted);
+  font-size: 18px;
+  line-height: 1;
+  padding: 0 8px;
+  cursor: pointer;
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  z-index: 2;
+}
+.onglets-fleche:hover { background: var(--raised); color: var(--text); }
+.onglets-gauche { box-shadow: 6px 0 8px -4px rgba(0,0,0,0.4); }
+.onglets-droite { box-shadow: -6px 0 8px -4px rgba(0,0,0,0.4); }
 
 .bib-barre {
   display: flex;
@@ -359,8 +402,7 @@
 .son-titre { font-weight: 500; color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .son-meta { color: var(--text-muted); font-size: 10px; margin-top: 2px; }
 
-/* Onglets avec icônes */
-.onglets .onglet span { font-size: 11px; margin-right: 4px; opacity: 0.8; }
+/* (Ancienne règle d'icônes supprimée — les onglets sont maintenant en colonne icône/texte, voir en haut du fichier) */
 
 /* Stickers */
 .stickers-grille {

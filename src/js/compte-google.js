@@ -32,8 +32,15 @@ export function getCompte() { return lire(); }
 export function estConnecte() { return !!lire() && !!lireTokens(); }
 export function surChangement(cb) { on('compte:change', cb); }
 
+// Client ID public de Cutbox (embarqué par défaut).
+// Un Client ID OAuth est public par design — chaque utilisateur signe quand même
+// Allow dans son propre navigateur pour accorder l'accès à SON Drive.
+// Un utilisateur avancé peut mettre son propre Client ID dans Réglages s'il veut.
+const CLIENT_ID_CUTBOX = '66322251773-p4c3o1j0e3lcce7i029dba31tt29sref.apps.googleusercontent.com';
+
 function getClientId() {
-  return (getReglage('google_client_id', '') || '').trim();
+  const perso = (getReglage('google_client_id', '') || '').trim();
+  return perso || CLIENT_ID_CUTBOX;
 }
 
 // PKCE helpers

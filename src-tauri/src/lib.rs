@@ -816,10 +816,18 @@ async fn oauth_loopback(url: String, port: u16, timeout_s: u64) -> Result<String
     let listener = TcpListener::bind(&addr).map_err(|e| format!("Bind {addr} : {e}"))?;
     listener.set_nonblocking(false).ok();
 
-    // Ouvrir le navigateur par défaut
+    // Ouvrir le navigateur par défaut.
+    // Windows : `cmd /C start "" "URL"` fonctionne, mais seulement si l'URL est
+    // dans la ligne de commande telle-quelle entre guillemets. `Command::arg` l'échappe
+    // mal (le & casse la commande, les " ajoutées cassent le parseur de cmd).
+    // On passe donc la ligne brute avec `raw_arg`.
     #[cfg(target_os = "windows")]
     {
-        let _ = Command::new("cmd").args(["/C", "start", "", &url]).spawn();
+        use std::os::windows::process::CommandExt;
+        let _ = Command::new("cmd")
+            .arg("/C")
+            .raw_arg(format!("start \"\" \"{}\"", url))
+            .spawn();
     }
     #[cfg(not(target_os = "windows"))]
     {

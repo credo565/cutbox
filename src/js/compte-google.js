@@ -36,7 +36,7 @@ export function surChangement(cb) { on('compte:change', cb); }
 // Un Client ID OAuth est public par design — chaque utilisateur signe quand même
 // Allow dans son propre navigateur pour accorder l'accès à SON Drive.
 // Un utilisateur avancé peut mettre son propre Client ID dans Réglages s'il veut.
-const CLIENT_ID_CUTBOX = '66322251773-p4c3o1j0e3lcce7i029dba31tt29sref.apps.googleusercontent.com';
+const CLIENT_ID_CUTBOX = '886928830664-2rvt3ugodkgfsgnnqe00gsjn91m485bk.apps.googleusercontent.com';
 
 function getClientId() {
   const perso = (getReglage('google_client_id', '') || '').trim();

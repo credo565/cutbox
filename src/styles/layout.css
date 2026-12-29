@@ -155,6 +155,13 @@ html, body {
   outline-offset: 2px;
 }
 
+.btn-danger {
+  background: #c93c3c;
+  color: #fff;
+  font-weight: 600;
+}
+.btn-danger:hover { filter: brightness(1.1); }
+
 /* Écran d'accueil (logo vertical, à la CapCut) */
 .welcome {
   display: flex;

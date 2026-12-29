@@ -3,19 +3,35 @@
 // projet n'est actif.
 
 import { projet, trierPistes, initSequences } from './projet.js';
-import { emit } from './events.js';
+import { emit, on } from './events.js';
 
 const CLE_RECENTS = 'cutbox-projets-recents';
 
+function projetAUnContenu(p) {
+  if (!p) return false;
+  if ((p.medias || []).length > 0) return true;
+  for (const pi of (p.pistes || [])) if ((pi.clips || []).length > 0) return true;
+  return false;
+}
+
 function lireRecents() {
-  try { return JSON.parse(localStorage.getItem(CLE_RECENTS) || '[]'); } catch { return []; }
+  try {
+    const liste = JSON.parse(localStorage.getItem(CLE_RECENTS) || '[]');
+    // Nettoyage : on filtre les projets qui n'ont jamais eu de contenu
+    // (empêche les coquilles vides créées à chaque clic sur "Créer un projet")
+    return liste.filter((x) => (x.nbMedias || 0) + (x.nbClips || 0) > 0 || x.chemin);
+  } catch { return []; }
 }
 function sauverRecents(l) {
   localStorage.setItem(CLE_RECENTS, JSON.stringify(l.slice(0, 40)));
 }
 
 export function enregistrerDansRecents(p) {
-  const liste = lireRecents().filter((x) => x.id !== p.id);
+  if (!projetAUnContenu(p) && !p.chemin) return; // pas de coquille vide
+  const liste = (() => {
+    try { return JSON.parse(localStorage.getItem(CLE_RECENTS) || '[]'); } catch { return []; }
+  })().filter((x) => x.id !== p.id);
+  const nbClips = (p.pistes || []).reduce((n, pi) => n + ((pi.clips || []).length), 0);
   liste.unshift({
     id: p.id,
     nom: p.nom,
@@ -23,8 +39,20 @@ export function enregistrerDansRecents(p) {
     vignette: p.vignette || null,
     modifie: new Date().toISOString(),
     duree_ms: p.duree_ms || 0,
+    nbMedias: (p.medias || []).length,
+    nbClips,
   });
   sauverRecents(liste);
+}
+
+// Dès que le projet gagne un média ou un clip, on l'enregistre dans les récents.
+let _recentsInit = false;
+function initEnregistrementAuto() {
+  if (_recentsInit) return;
+  _recentsInit = true;
+  const check = () => { if (projet.id && projetAUnContenu(projet)) enregistrerDansRecents(projet); };
+  on('medias:change', check);
+  on('timeline:change', check);
 }
 
 function fmtDuree(ms) {
@@ -49,7 +77,7 @@ function creerProjet() {
   projet.sequences = [];
   initSequences();
   trierPistes();
-  enregistrerDansRecents(projet);
+  initEnregistrementAuto();
   emit('projet:ouvert', projet);
   emit('medias:change', projet.medias);
   emit('timeline:change', projet.pistes);
@@ -185,10 +213,50 @@ function rendreVue(nav) {
   }
   if (nav === 'outils') { rendreOutils(main); return; }
   if (nav === 'ia') { rendreIA(main); return; }
+  if (nav === 'modeles') { rendreModeles(main); return; }
   main.innerHTML = `
     <h2 class="accueil-section">${nav}</h2>
     <p class="accueil-vide">Bientôt disponible.</p>
   `;
+}
+
+async function rendreModeles(main) {
+  const { getModeles, appliquerModele, supprimerModele } = await import('./modeles-perso.js');
+  const liste = getModeles();
+  main.innerHTML = `
+    <h2 class="accueil-section">Mes modèles</h2>
+    <p class="accueil-vide" style="margin-top:0">Démarre un nouveau projet sur une structure déjà prête (pistes, polices, styles de sous-titres, règles de voix off, réglages d'export). Tu crées un modèle depuis l'éditeur : <em>Fichier → Enregistrer comme modèle</em>.</p>
+    ${liste.length ? '<div class="accueil-grille-outils" id="modeles-grille"></div>' : '<div class="accueil-vide">Aucun modèle pour l\'instant.</div>'}
+  `;
+  const grille = main.querySelector('#modeles-grille');
+  if (!grille) return;
+  for (const m of liste) {
+    const c = document.createElement('div');
+    c.className = 'outil-carte';
+    c.innerHTML = `
+      <div class="outil-icone">📐</div>
+      <div class="outil-nom">${m.nom}</div>
+      <div class="outil-desc">${m.regles ? m.regles.slice(0, 120) : 'Pas de notes'}</div>
+      <div style="margin-top:10px;display:flex;gap:6px">
+        <button class="btn btn-primary" data-app="${m.id}">Utiliser</button>
+        <button class="btn btn-ghost" data-sup="${m.id}">Supprimer</button>
+      </div>
+    `;
+    c.querySelector('[data-app]').addEventListener('click', (e) => {
+      e.stopPropagation();
+      appliquerModele(m.id);
+      masquerAccueil();
+    });
+    c.querySelector('[data-sup]').addEventListener('click', async (e) => {
+      e.stopPropagation();
+      const { confirmerHtml } = await import('./dialogues.js');
+      if (await confirmerHtml(`Supprimer le modèle « ${m.nom} » ?`, { oui: 'Supprimer', danger: true })) {
+        supprimerModele(m.id);
+        rendreModeles(main);
+      }
+    });
+    grille.appendChild(c);
+  }
 }
 
 function rendreOutils(main) {

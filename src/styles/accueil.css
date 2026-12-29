@@ -407,6 +407,8 @@ body.cuti-ouvert #app { margin-right: 380px; transition: margin-right 0.35s cubi
   opacity: 1;
   transform: translateX(-50%) translateY(0);
 }
+.cb-toast-warn { background: #c93c3c; }
+.cb-toast-info { background: var(--accent); }
 
 .profils-grille {
   display: grid;

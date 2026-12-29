@@ -125,6 +125,28 @@
 }
 
 .modal-large { min-width: 560px; }
+.modal-entete {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: var(--s-2);
+}
+.modal-entete h3 { margin: 0; }
+.btn-close {
+  background: transparent;
+  color: var(--text-muted);
+  border: none;
+  width: 32px;
+  height: 32px;
+  border-radius: 6px;
+  font-size: 16px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.btn-close:hover { background: var(--raised); color: var(--text); }
 
 .modal h3 { margin: 0 0 var(--s-2); font-size: 15px; }
 .modal h4 {

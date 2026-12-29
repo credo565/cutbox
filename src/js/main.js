@@ -19,6 +19,9 @@ import { initDisposition } from './disposition.js';
 import { initVuMeter } from './vu-meter.js';
 import { monterOngletsSequences } from './sequences-ui.js';
 import { monterAccueil } from './accueil.js';
+import { installerDialoguesHtml } from './dialogues.js';
+
+installerDialoguesHtml();
 
 // Thème
 const btnTheme = document.getElementById('btn-theme');

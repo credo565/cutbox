@@ -27,7 +27,10 @@ export function ouvrirReglages() {
   fond.className = 'modal-fond';
   fond.innerHTML = `
     <div class="modal modal-large" role="dialog" aria-label="Réglages">
-      <h3>Réglages</h3>
+      <div class="modal-entete">
+        <h3>Réglages</h3>
+        <button class="btn-close" data-fermer title="Fermer (Échap)" aria-label="Fermer">✕</button>
+      </div>
       <div class="insp-bloc" id="r-compte-google"></div>
       <div class="insp-bloc">
         <h4>Aperçus des presets</h4>
@@ -177,8 +180,11 @@ export function ouvrirReglages() {
     });
   });
   rafraichirStatutCutiLocal(fond);
-  fond.querySelector('[data-fermer]').addEventListener('click', () => fond.remove());
-  fond.addEventListener('click', (e) => { if (e.target === fond) fond.remove(); });
+  const fermer = () => { document.removeEventListener('keydown', onKey); fond.remove(); };
+  fond.querySelectorAll('[data-fermer]').forEach((bt) => bt.addEventListener('click', fermer));
+  fond.addEventListener('click', (e) => { if (e.target === fond) fermer(); });
+  const onKey = (e) => { if (e.key === 'Escape') fermer(); };
+  document.addEventListener('keydown', onKey);
 
   async function rafraichirStatutCutiLocal(f) {
     try {
